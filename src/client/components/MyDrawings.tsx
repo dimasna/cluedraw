@@ -156,13 +156,13 @@ export const MyDrawings = ({ onBack }: MyDrawingsProps) => {
                             </div>
                           )}
                         </div>
-                        <div 
-                          className="border-2 border-[#FF4500] rounded-lg bg-white aspect-square flex items-center justify-center overflow-hidden"
+                        <div
+                          className="border rounded-lg bg-white aspect-square flex items-center justify-center overflow-hidden"
                         >
                           <div
                             dangerouslySetInnerHTML={{ __html: sketch.svgData || '' }}
-                            style={{ 
-                              width: '100%', 
+                            style={{
+                              width: '100%',
                               height: '100%',
                               display: 'flex',
                               alignItems: 'center',

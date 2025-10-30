@@ -95,3 +95,15 @@ export interface GuessResult {
   isLocked: boolean;
   answer?: string;
 }
+
+export interface WordSubmission {
+  id: string;
+  word: string;
+  hints: string[]; // Raw hint strings from user
+  submitterId: string;
+  submitterUsername: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}

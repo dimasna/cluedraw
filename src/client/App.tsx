@@ -37,28 +37,26 @@ export const App = () => {
       setLoading(true);
       setError(null);
 
-      // First, check if we're in a post context with a drawing
-      try {
-        const contextResponse = await fetch('/api/post/context');
-        if (contextResponse.ok) {
-          const contextData = await contextResponse.json();
-          if (contextData.drawingId) {
-            // We're viewing a drawing post - set the drawing ID and switch to guess view
-            setDrawingId(contextData.drawingId);
-            setCurrentView('guess');
-          }
+      // Make both API calls in parallel for faster loading
+      const [contextResponse, profileResponse] = await Promise.all([
+        fetch('/api/post/context').catch(() => null),
+        fetch('/api/player/profile')
+      ]);
+
+      // Check if we're in a post context with a drawing
+      if (contextResponse?.ok) {
+        const contextData = await contextResponse.json();
+        if (contextData.drawingId) {
+          setDrawingId(contextData.drawingId);
+          setCurrentView('guess');
         }
-      } catch (contextError) {
-        // Context endpoint might not be available in all scenarios, continue
-        console.log('No post context available, showing home screen');
       }
 
       // Load player profile
-      const response = await fetch('/api/player/profile');
-      if (!response.ok) {
+      if (!profileResponse.ok) {
         throw new Error('Failed to load player profile');
       }
-      const data = await response.json();
+      const data = await profileResponse.json();
 
       // Check for level up or tier unlock
       if (playerData) {
@@ -68,15 +66,6 @@ export const App = () => {
         if (data.tier > playerData.tier) {
           const tierNames = ['', 'Easy', 'Medium', 'Hard'];
           showTierUnlock(tierNames[data.tier] || 'New');
-        }
-      } else {
-        // First time loading - check if we should show daily bonus
-        const today = new Date().toDateString();
-        const lastBonusShown = localStorage.getItem('lastDailyBonusShown');
-        
-        if (lastBonusShown !== today) {
-          showInfo('Welcome!', `+5 XP daily login bonus`);
-          localStorage.setItem('lastDailyBonusShown', today);
         }
       }
 
@@ -202,9 +191,10 @@ export const App = () => {
         />
 
         {currentView === 'home' && (
-          <HomeScreen 
-            playerData={playerData} 
+          <HomeScreen
+            playerData={playerData}
             onNavigate={navigateTo}
+            onRefresh={loadPlayerData}
             drawingEntryUrl={(window as any).devvit.entrypoints?.drawing}
           />
         )}

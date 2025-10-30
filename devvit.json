@@ -6,7 +6,7 @@
     "entrypoints": {
       "default": {
         "entry": "index.html",
-        "height": "tall"
+        "inline": true
       },
       "drawing": {
         "entry": "drawing.html",
@@ -29,8 +29,26 @@
         "location": "subreddit",
         "forUserType": "user",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Submit Word Suggestion",
+        "description": "Suggest a word with hints for the game",
+        "location": "subreddit",
+        "forUserType": "user",
+        "endpoint": "/internal/menu/submit-word"
+      },
+      {
+        "label": "Review Word Submissions",
+        "description": "Review and approve/reject word suggestions",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/review-words"
       }
     ]
+  },
+  "forms": {
+    "submitWordForm": "/internal/form/submit-word",
+    "reviewWordForm": "/internal/form/review-word"
   },
   "permissions": {
     "reddit": {

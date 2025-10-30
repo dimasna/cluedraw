@@ -96,28 +96,61 @@ export const HowToPlay = ({ onBack }: HowToPlayProps) => {
               <span className="text-2xl">⭐</span>
               XP & Leveling
             </h3>
-            <ul className="space-y-2 text-sm text-gray-700">
-              <li className="flex gap-2">
-                <span className="text-[#FF4500]">•</span>
-                <span><strong>Daily Login:</strong> +5 XP</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="text-[#FF4500]">•</span>
-                <span><strong>Correct Guess:</strong> +10 XP (Easy), +15 XP (Medium), +20 XP (Hard)</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="text-[#FF4500]">•</span>
-                <span><strong>Your Drawing Guessed:</strong> +5 XP per correct guess</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="text-[#FF4500]">•</span>
-                <span><strong>Achievements:</strong> Claim bonus XP when you unlock achievements</span>
-              </li>
-              <li className="flex gap-2">
-                <span className="text-[#FF4500]">•</span>
-                <span><strong>Level Up:</strong> 50 XP per level • Unlock harder word tiers</span>
-              </li>
-            </ul>
+            <div className="space-y-3 text-sm text-gray-700">
+              {/* Daily Login */}
+              <div className="bg-blue-50 rounded-lg p-2 border border-blue-200">
+                <div className="font-bold text-blue-900 mb-1">🎁 Daily Login Bonus</div>
+                <div className="text-blue-800">+5 XP every day you play</div>
+              </div>
+
+              {/* Guessing */}
+              <div className="bg-purple-50 rounded-lg p-2 border border-purple-200">
+                <div className="font-bold text-purple-900 mb-1">🔍 Guessing Drawings</div>
+                <div className="space-y-1 text-purple-800">
+                  <div>• Easy tier: <strong>+5 XP</strong></div>
+                  <div>• Medium tier: <strong>+10 XP</strong></div>
+                  <div>• Hard tier: <strong>+15 XP</strong></div>
+                  <div className="text-purple-900 font-semibold mt-1">⚡ First Solver Bonus: <strong>+5 XP extra!</strong></div>
+                  <div className="text-xs text-purple-700 mt-1">(Total: 10/15/20 XP if you're first)</div>
+                </div>
+              </div>
+
+              {/* Creating */}
+              <div className="bg-orange-50 rounded-lg p-2 border border-orange-200">
+                <div className="font-bold text-orange-900 mb-1">✏️ Your Drawing Gets Solved</div>
+                <div className="text-orange-800 mb-1">XP awarded when someone first solves your drawing:</div>
+                <div className="space-y-1 text-xs text-orange-800 ml-2">
+                  <div><strong>Easy:</strong> 10/13/16/20 XP (1/2/3/4 sketches)</div>
+                  <div><strong>Medium:</strong> 15/18/21/25 XP (1/2/3/4 sketches)</div>
+                  <div><strong>Hard:</strong> 20/23/26/30 XP (1/2/3/4 sketches)</div>
+                </div>
+                <div className="text-xs text-orange-700 mt-1">💡 More sketches = more XP!</div>
+              </div>
+
+              {/* Streaks */}
+              <div className="bg-red-50 rounded-lg p-2 border border-red-200">
+                <div className="font-bold text-red-900 mb-1">🔥 Login Streaks</div>
+                <div className="text-red-800">Complete 7 consecutive days: <strong>+140 XP bonus!</strong></div>
+                <div className="text-xs text-red-700 mt-1">(Streak resets after completion)</div>
+              </div>
+
+              {/* Achievements */}
+              <div className="bg-green-50 rounded-lg p-2 border border-green-200">
+                <div className="font-bold text-green-900 mb-1">🏆 Achievements</div>
+                <div className="text-green-800">20 achievements to unlock: <strong>10-250 XP each</strong></div>
+                <div className="text-xs text-green-700 mt-1">Check Achievements tab to claim rewards!</div>
+              </div>
+
+              {/* Leveling */}
+              <div className="bg-gray-50 rounded-lg p-2 border border-gray-300">
+                <div className="font-bold text-gray-900 mb-1">📈 Leveling System</div>
+                <div className="text-gray-800">
+                  <div>• <strong>50 XP</strong> required per level</div>
+                  <div>• Level 11: Unlock Medium tier 🟡</div>
+                  <div>• Level 26: Unlock Hard tier 🔴</div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Tiers */}
@@ -128,16 +161,16 @@ export const HowToPlay = ({ onBack }: HowToPlayProps) => {
             </h3>
             <div className="space-y-2 text-sm">
               <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg border border-green-200">
-                <span className="font-bold text-green-700">Easy:</span>
-                <span className="text-gray-700">Levels 1-9 • Simple words</span>
+                <span className="font-bold text-green-700">🟢 Easy:</span>
+                <span className="text-gray-700">Levels 1-10 • Simple words</span>
               </div>
               <div className="flex items-center gap-2 p-2 bg-yellow-50 rounded-lg border border-yellow-200">
-                <span className="font-bold text-yellow-700">Medium:</span>
-                <span className="text-gray-700">Levels 10-24 • Moderate words</span>
+                <span className="font-bold text-yellow-700">🟡 Medium:</span>
+                <span className="text-gray-700">Levels 11-25 • Moderate words</span>
               </div>
               <div className="flex items-center gap-2 p-2 bg-red-50 rounded-lg border border-red-200">
-                <span className="font-bold text-red-700">Hard:</span>
-                <span className="text-gray-700">Level 25+ • Challenging words</span>
+                <span className="font-bold text-red-700">🔴 Hard:</span>
+                <span className="text-gray-700">Level 26+ • Challenging words</span>
               </div>
             </div>
           </div>

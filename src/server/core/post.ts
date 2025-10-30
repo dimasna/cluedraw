@@ -9,11 +9,7 @@ export const createPost = async () => {
   return await reddit.submitCustomPost({
     splash: {
       appDisplayName: 'ClueDraw',
-      backgroundUri: 'default-splash.png',
-      buttonLabel: '🎮 Play Now',
-      description: 'Test your drawing and guessing skills!',
-      heading: '🎨 ClueDraw Challenge',
-      appIconUri: 'default-icon.png',
+      backgroundUri: 'transparent.png',
     },
     subredditName: subredditName,
     title: "🎨 Let's Play ClueDraw!",

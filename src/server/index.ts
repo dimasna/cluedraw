@@ -26,8 +26,8 @@ import { redis, reddit, createServer, context, getServerPort } from '@devvit/web
 import { createPost } from './core/post';
 import { initializeWordPools, getRandomWord } from './core/words';
 import { getAllAchievements, getAchievementById } from './core/achievements';
-import type { HintSuggestion, PlayerProfile, DrawingSubmission, Drawing, Achievement } from '../shared/types/models';
-import { PlayerProfileStore, LeaderboardStore, DrawingStore, GuessAttemptStore, AchievementStore } from './core/redis';
+import type { HintSuggestion, PlayerProfile, DrawingSubmission, Drawing, Achievement, WordSubmission } from '../shared/types/models';
+import { PlayerProfileStore, LeaderboardStore, DrawingStore, GuessAttemptStore, AchievementStore, WordSubmissionStore } from './core/redis';
 
 const app = express();
 
@@ -97,10 +97,10 @@ async function updateDailyLogin(
       if (profile.streak > highestStreak) {
         await achievementStore.setProgress(userId, 'streak_highest', profile.streak);
         
-        // Update progress for all streak achievements
-        await achievementStore.setProgress(userId, 'streak_3', profile.streak);
-        await achievementStore.setProgress(userId, 'streak_7', profile.streak);
-        await achievementStore.setProgress(userId, 'streak_14', profile.streak);
+        // Update progress for all streak achievements (capped at target)
+        await achievementStore.setProgress(userId, 'streak_3', Math.min(profile.streak, 3));
+        await achievementStore.setProgress(userId, 'streak_7', Math.min(profile.streak, 7));
+        await achievementStore.setProgress(userId, 'streak_14', Math.min(profile.streak, 14));
       }
       
       // Check for 7-day streak completion
@@ -138,6 +138,72 @@ async function updateDailyLogin(
     // Save updated profile
     await playerStore.set(profile);
     await leaderboardStore.updatePlayer(userId, profile.level, profile.totalXP);
+    
+    // Check for achievement unlocks (level and streak achievements)
+    await checkAndUnlockAchievements(userId);
+  }
+}
+
+/**
+ * Helper function to check and unlock achievements
+ * Called after key actions (drawing creation, correct guess, etc.)
+ */
+async function checkAndUnlockAchievements(userId: string): Promise<void> {
+  try {
+    const achievementStore = new AchievementStore(redis as any);
+    const playerStore = new PlayerProfileStore(redis as any);
+    
+    // Get player profile
+    const profile = await playerStore.get(userId);
+    if (!profile) return;
+    
+    // Get all achievements
+    const allAchievements = getAllAchievements();
+    
+    // Get already unlocked achievements
+    const unlocked = await achievementStore.getUnlocked(userId);
+    
+    // Check each achievement
+    for (const achievement of allAchievements) {
+      // Skip if already unlocked
+      if (unlocked.includes(achievement.id)) {
+        continue;
+      }
+      
+      let currentProgress = 0;
+      let requirementMet = false;
+      
+      switch (achievement.requirement.type) {
+        case 'drawings_created':
+          currentProgress = profile.totalDrawingsCreated;
+          requirementMet = currentProgress >= achievement.requirement.target;
+          break;
+        case 'correct_guesses':
+          currentProgress = profile.totalCorrectGuesses;
+          requirementMet = currentProgress >= achievement.requirement.target;
+          break;
+        case 'level_reached':
+          currentProgress = profile.level;
+          requirementMet = currentProgress >= achievement.requirement.target;
+          break;
+        case 'streak_completed':
+          currentProgress = await achievementStore.getProgress(userId, achievement.id);
+          requirementMet = currentProgress >= achievement.requirement.target;
+          break;
+        case 'first_guesses':
+          currentProgress = await achievementStore.getProgress(userId, achievement.id);
+          requirementMet = currentProgress >= achievement.requirement.target;
+          break;
+      }
+      
+      if (requirementMet) {
+        // Unlock achievement (don't award XP yet - that happens on claim)
+        await achievementStore.unlock(userId, achievement.id);
+        console.log(`🏆 Achievement unlocked: ${achievement.id} for user ${userId}`);
+      }
+    }
+  } catch (error) {
+    console.error(`Error checking achievements: ${error}`);
   }
 }
 
@@ -342,6 +408,336 @@ router.post('/internal/menu/open-drawing-session', async (_req, res): Promise<vo
   }
 });
 
+router.post('/internal/menu/submit-word', async (_req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in to submit words!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    // Show form for word submission
+    res.json({
+      showForm: {
+        name: 'submitWordForm',
+        form: {
+          title: 'Submit Word Suggestion',
+          description: 'Suggest a word with hints for the game. If approved, you\'ll earn +5 XP!',
+          fields: [
+            {
+              name: 'word',
+              label: 'Word to Guess',
+              type: 'string',
+              required: true,
+              placeholder: 'e.g., RED CARPET',
+            },
+            {
+              name: 'hints',
+              label: 'Hints (comma-separated)',
+              type: 'paragraph',
+              required: true,
+              placeholder: 'e.g., bed(b=r)+car+pet, red+car+pet, red+cat(t=r)+pot(o=e)',
+              helpText: 'Separate hints with commas. Use (x=y) for letter substitutions.',
+            },
+          ],
+          acceptLabel: 'Submit',
+          cancelLabel: 'Cancel',
+        },
+      },
+    });
+  } catch (error) {
+    console.error(`Error showing word submission form: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to open submission form!',
+        appearance: 'error',
+      },
+    });
+  }
+});
+
+router.post('/internal/form/submit-word', async (req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in to submit words!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    const { word, hints } = req.body as { word?: string; hints?: string };
+    
+    if (!word || !hints) {
+      res.json({
+        showToast: {
+          text: 'Word and hints are required!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    // Parse hints (comma-separated)
+    const hintArray = hints.split(',').map(h => h.trim()).filter(h => h.length > 0);
+    
+    if (hintArray.length === 0) {
+      res.json({
+        showToast: {
+          text: 'At least one hint is required!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    const userId = username;
+    const submissionId = `word_sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    const submission: WordSubmission = {
+      id: submissionId,
+      word: word.trim().toUpperCase(),
+      hints: hintArray,
+      submitterId: userId,
+      submitterUsername: username,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    const submissionStore = new WordSubmissionStore(redis as any);
+    await submissionStore.set(submission);
+
+    console.log(`Word submission created via menu: ${submissionId} by ${username}`);
+
+    res.json({
+      showToast: {
+        text: 'Word submitted for review! You\'ll earn +5 XP if approved.',
+        appearance: 'success',
+      },
+    });
+  } catch (error) {
+    console.error(`Error submitting word: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to submit word!',
+        appearance: 'error',
+      },
+    });
+  }
+});
+
+router.post('/internal/menu/review-words', async (_req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    const submissionStore = new WordSubmissionStore(redis as any);
+    const pending = await submissionStore.getPending();
+
+    if (pending.length === 0) {
+      res.json({
+        showToast: {
+          text: 'No pending word submissions to review!',
+          appearance: 'neutral',
+        },
+      });
+      return;
+    }
+
+    // Show the first pending submission
+    const submission = pending[0];
+    if (!submission) {
+      res.json({
+        showToast: {
+          text: 'No pending submissions found!',
+          appearance: 'neutral',
+        },
+      });
+      return;
+    }
+
+    const hintsFormatted = submission.hints.map((h, i) => `${i + 1}. ${h}`).join('\n');
+
+    res.json({
+      showForm: {
+        name: 'reviewWordForm',
+        form: {
+          title: `Review Word Submission (${pending.length} pending)`,
+          description: `Submitted by u/${submission.submitterUsername}\n\nWord: ${submission.word}\n\nHints:\n${hintsFormatted}`,
+          fields: [
+            {
+              name: 'action',
+              label: 'Decision',
+              type: 'select',
+              required: true,
+              options: [
+                { label: 'Approve (+5 XP to submitter)', value: 'approve' },
+                { label: 'Reject', value: 'reject' },
+              ],
+            },
+            {
+              name: 'submissionId',
+              label: 'Submission ID',
+              type: 'string',
+              required: true,
+              defaultValue: submission.id,
+              disabled: true,
+            },
+          ],
+          acceptLabel: 'Submit Review',
+          cancelLabel: 'Cancel',
+        },
+      },
+    });
+  } catch (error) {
+    console.error(`Error showing review form: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to load submissions!',
+        appearance: 'error',
+      },
+    });
+  }
+});
+
+router.post('/internal/form/review-word', async (req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    const { action, submissionId } = req.body as { action?: string; submissionId?: string };
+    
+    if (!action || !submissionId) {
+      res.json({
+        showToast: {
+          text: 'Invalid review data!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    if (action !== 'approve' && action !== 'reject') {
+      res.json({
+        showToast: {
+          text: 'Invalid action!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    const reviewerId = username;
+    const submissionStore = new WordSubmissionStore(redis as any);
+    
+    const submission = await submissionStore.get(submissionId);
+    if (!submission) {
+      res.json({
+        showToast: {
+          text: 'Submission not found!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    if (submission.status !== 'pending') {
+      res.json({
+        showToast: {
+          text: 'Submission has already been reviewed!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    if (action === 'approve') {
+      await submissionStore.approve(submissionId, reviewerId);
+      
+      // Award XP to submitter
+      const playerStore = new PlayerProfileStore(redis as any);
+      const leaderboardStore = new LeaderboardStore(redis as any);
+      
+      const profile = await playerStore.get(submission.submitterId);
+      if (profile) {
+        profile.totalXP += 5;
+        profile.currentXP += 5;
+        
+        const xpPerLevel = 50;
+        while (profile.currentXP >= xpPerLevel) {
+          profile.level += 1;
+          profile.currentXP -= xpPerLevel;
+          
+          if (profile.level >= 26) {
+            profile.tier = 3;
+          } else if (profile.level >= 11) {
+            profile.tier = 2;
+          }
+        }
+        
+        await playerStore.set(profile);
+        await leaderboardStore.updatePlayer(submission.submitterId, profile.level, profile.totalXP);
+      }
+      
+      console.log(`Word approved: ${submissionId} by ${reviewerId}`);
+      
+      res.json({
+        showToast: {
+          text: `Word "${submission.word}" approved! u/${submission.submitterUsername} earned +5 XP.`,
+          appearance: 'success',
+        },
+      });
+    } else {
+      await submissionStore.reject(submissionId, reviewerId);
+      
+      console.log(`Word rejected: ${submissionId} by ${reviewerId}`);
+      
+      res.json({
+        showToast: {
+          text: `Word "${submission.word}" rejected.`,
+          appearance: 'neutral',
+        },
+      });
+    }
+  } catch (error) {
+    console.error(`Error reviewing submission: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to review submission!',
+        appearance: 'error',
+      },
+    });
+  }
+});
+
 // Word database endpoints
 router.post('/api/words/initialize', async (_req, res): Promise<void> => {
   try {
@@ -495,10 +891,10 @@ router.get<unknown, PlayerProfile | { status: string; message: string }>(
           if (profile.streak > highestStreak) {
             await achievementStore.setProgress(userId, 'streak_highest', profile.streak);
             
-            // Update progress for all streak achievements
-            await achievementStore.setProgress(userId, 'streak_3', profile.streak);
-            await achievementStore.setProgress(userId, 'streak_7', profile.streak);
-            await achievementStore.setProgress(userId, 'streak_14', profile.streak);
+            // Update progress for all streak achievements (capped at target)
+            await achievementStore.setProgress(userId, 'streak_3', Math.min(profile.streak, 3));
+            await achievementStore.setProgress(userId, 'streak_7', Math.min(profile.streak, 7));
+            await achievementStore.setProgress(userId, 'streak_14', Math.min(profile.streak, 14));
           }
           
           // Check for 7-day streak completion
@@ -943,7 +1339,8 @@ router.post<
       // Track first guess for achievements
       const achievementStore = new AchievementStore(redis as any);
       const firstGuessCount = await achievementStore.getProgress(userId, 'first_guesses');
-      await achievementStore.setProgress(userId, 'first_guesses', firstGuessCount + 1);
+      // Cap at 25 (highest first_guess achievement target)
+      await achievementStore.setProgress(userId, 'first_guesses', Math.min(firstGuessCount + 1, 25));
       
       // Calculate creator XP based on tier and sketch count
       const creatorBaseXP = {
@@ -1006,6 +1403,9 @@ router.post<
       await leaderboardStore.updatePlayer(userId, guesserProfile.level, guesserProfile.totalXP);
     }
     
+    // Check for achievement unlocks
+    await checkAndUnlockAchievements(userId);
+    
     console.log(`✅ Correct guess by ${userId} for drawing ${id}! Guesser XP: +${guesserXP}, Creator XP: +${creatorXP}${isFirstCorrectGuess ? ' (FIRST SOLVE!)' : ''}`);
     
     const correctResponse: {
@@ -1056,7 +1456,6 @@ router.post<
     const userId = username;
     const achievementStore = new AchievementStore(redis as any);
     const playerStore = new PlayerProfileStore(redis as any);
-    const leaderboardStore = new LeaderboardStore(redis as any);
     
     // Get player profile
     const profile = await playerStore.get(userId);
@@ -1110,53 +1509,21 @@ router.post<
       }
       
       if (requirementMet) {
-        // Unlock achievement
+        // Unlock achievement (don't award XP - that happens on claim)
         await achievementStore.unlock(userId, achievement.id);
-        
-        // Award XP
-        profile.totalXP += achievement.xpReward;
-        profile.currentXP += achievement.xpReward;
-        
-        // Check for level up
-        const xpPerLevel = 50;
-        while (profile.currentXP >= xpPerLevel) {
-          profile.level += 1;
-          profile.currentXP -= xpPerLevel;
-          
-          if (profile.level >= 26) {
-            profile.tier = 3;
-          } else if (profile.level >= 11) {
-            profile.tier = 2;
-          }
-        }
-        
         newlyUnlocked.push(achievement);
         
-        console.log(`Achievement unlocked: ${achievement.id} for user ${userId}. XP awarded: ${achievement.xpReward}`);
+        console.log(`🏆 Achievement unlocked: ${achievement.id} for user ${userId} (claim for +${achievement.xpReward} XP)`);
       }
     }
     
-    // Save updated profile if any achievements were unlocked
-    if (newlyUnlocked.length > 0) {
-      await playerStore.set(profile);
-      await leaderboardStore.updatePlayer(userId, profile.level, profile.totalXP);
-    }
-    
-    // Return first newly unlocked achievement (for notification)
-    if (newlyUnlocked.length > 0) {
-      const firstUnlocked = newlyUnlocked[0];
-      if (firstUnlocked) {
-        res.json({
-          unlocked: true,
-          xpAwarded: firstUnlocked.xpReward,
-          achievement: firstUnlocked,
-        });
-      } else {
-        res.json({
-          unlocked: false,
-          xpAwarded: 0,
-        });
-      }
+    // Return info about newly unlocked achievements
+    if (newlyUnlocked.length > 0 && newlyUnlocked[0]) {
+      res.json({
+        unlocked: true,
+        xpAwarded: 0, // XP awarded on claim, not unlock
+        achievement: newlyUnlocked[0],
+      });
     } else {
       res.json({
         unlocked: false,
@@ -1227,7 +1594,8 @@ router.get<
             break;
         }
         
-        progress[achievement.id] = currentProgress;
+        // Cap progress at target to prevent exceeding requirement
+        progress[achievement.id] = Math.min(currentProgress, achievement.requirement.target);
       }
     }
     
@@ -1353,7 +1721,7 @@ router.post<
 // Drawing submission endpoint
 router.post<
   unknown,
-  { postId: string; drawingId: string } | { status: string; message: string },
+  { postId: string; drawingId: string; subredditName: string } | { status: string; message: string },
   DrawingSubmission
 >('/api/drawing/submit', async (req, res): Promise<void> => {
   try {
@@ -1422,29 +1790,13 @@ router.post<
       };
       const tierEmoji = tierEmojis[tier];
       
-      // Create engaging splash screen descriptions
-      const splashDescriptions = {
-        easy: 'A fun puzzle to warm up your brain! Perfect for beginners.',
-        medium: 'Can you crack this challenge? Test your skills!',
-        hard: 'Only the sharpest minds will solve this! Are you ready?',
-      };
-      
-      const splashHeadings = {
-        easy: '🟢 Easy Challenge',
-        medium: '🟡 Medium Challenge',
-        hard: '🔴 Hard Challenge',
-      };
       
       const post = await reddit.submitCustomPost({
-        title: `${tierEmoji} ClueDraw - ${tier.toUpperCase()} (${sketches.length} sketch${sketches.length > 1 ? 'es' : ''})`,
+        title: `Can you guess it? - ${tierEmoji} ${tier.toUpperCase()} (${sketches.length} sketch${sketches.length > 1 ? 'es' : ''})`,
         subredditName: context.subredditName || 'test',
-        splash: {
+        splash:{
           appDisplayName: 'ClueDraw',
-          backgroundUri: 'default-splash.png',
-          buttonLabel: '🎮 Play Now',
-          description: splashDescriptions[tier],
-          heading: splashHeadings[tier],
-          appIconUri: 'default-icon.png',
+      backgroundUri: 'transparent.png',
         },
         postData: {
           drawingId: drawingId,
@@ -1480,17 +1832,236 @@ router.post<
       await playerStore.set(profile);
     }
 
+    // Check for achievement unlocks
+    await checkAndUnlockAchievements(userId);
+
     console.log(`Drawing ${drawingId} created by ${userId} for word ${word}`);
 
     res.json({
       postId: drawing.postId,
       drawingId: drawing.id,
+      subredditName: context.subredditName || 'test',
     });
   } catch (error) {
     console.error(`Error submitting drawing: ${error}`);
     res.status(500).json({
       status: 'error',
       message: 'Failed to submit drawing',
+    });
+  }
+});
+
+// Word submission endpoints
+router.post<
+  unknown,
+  { submissionId: string; status: string } | { status: string; message: string },
+  { word: string; hints: string[] }
+>('/api/words/submit', async (req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      res.status(401).json({
+        status: 'error',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const { word, hints } = req.body;
+    
+    // Validate submission
+    if (!word || !hints || hints.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Word and at least one hint are required',
+      });
+      return;
+    }
+
+    // Validate word (no empty, reasonable length)
+    const trimmedWord = word.trim();
+    if (trimmedWord.length === 0 || trimmedWord.length > 50) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Word must be between 1 and 50 characters',
+      });
+      return;
+    }
+
+    // Validate hints (at least one, reasonable length)
+    const validHints = hints.filter(h => h.trim().length > 0 && h.trim().length <= 200);
+    if (validHints.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: 'At least one valid hint is required (max 200 characters each)',
+      });
+      return;
+    }
+
+    const userId = username;
+    const submissionId = `word_sub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    const submission: WordSubmission = {
+      id: submissionId,
+      word: trimmedWord.toUpperCase(),
+      hints: validHints.map(h => h.trim()),
+      submitterId: userId,
+      submitterUsername: username,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    const submissionStore = new WordSubmissionStore(redis as any);
+    await submissionStore.set(submission);
+
+    console.log(`Word submission created: ${submissionId} by ${username} - word: "${trimmedWord}"`);
+
+    res.json({
+      submissionId: submission.id,
+      status: 'success',
+    });
+  } catch (error) {
+    console.error(`Error submitting word: ${error}`);
+    res.status(500).json({
+      status: 'error',
+      message: 'Failed to submit word',
+    });
+  }
+});
+
+// Get pending word submissions (for moderators)
+router.get<
+  unknown,
+  WordSubmission[] | { status: string; message: string }
+>('/api/words/pending', async (_req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      res.status(401).json({
+        status: 'error',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const submissionStore = new WordSubmissionStore(redis as any);
+    const pending = await submissionStore.getPending();
+
+    res.json(pending);
+  } catch (error) {
+    console.error(`Error fetching pending submissions: ${error}`);
+    res.status(500).json({
+      status: 'error',
+      message: 'Failed to fetch pending submissions',
+    });
+  }
+});
+
+// Review word submission (approve/reject)
+router.post<
+  unknown,
+  { success: boolean; xpAwarded?: number } | { status: string; message: string },
+  { submissionId: string; action: 'approve' | 'reject' }
+>('/api/words/review', async (req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      res.status(401).json({
+        status: 'error',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const { submissionId, action } = req.body;
+    
+    if (!submissionId || !action) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Submission ID and action are required',
+      });
+      return;
+    }
+
+    if (action !== 'approve' && action !== 'reject') {
+      res.status(400).json({
+        status: 'error',
+        message: 'Action must be "approve" or "reject"',
+      });
+      return;
+    }
+
+    const reviewerId = username;
+    const submissionStore = new WordSubmissionStore(redis as any);
+    
+    // Get submission
+    const submission = await submissionStore.get(submissionId);
+    if (!submission) {
+      res.status(404).json({
+        status: 'error',
+        message: 'Submission not found',
+      });
+      return;
+    }
+
+    // Check if already reviewed
+    if (submission.status !== 'pending') {
+      res.status(400).json({
+        status: 'error',
+        message: 'Submission has already been reviewed',
+      });
+      return;
+    }
+
+    if (action === 'approve') {
+      await submissionStore.approve(submissionId, reviewerId);
+      
+      // Award XP to submitter (+5 XP)
+      const playerStore = new PlayerProfileStore(redis as any);
+      const leaderboardStore = new LeaderboardStore(redis as any);
+      
+      const profile = await playerStore.get(submission.submitterId);
+      if (profile) {
+        profile.totalXP += 5;
+        profile.currentXP += 5;
+        
+        // Check for level up
+        const xpPerLevel = 50;
+        while (profile.currentXP >= xpPerLevel) {
+          profile.level += 1;
+          profile.currentXP -= xpPerLevel;
+          
+          if (profile.level >= 26) {
+            profile.tier = 3;
+          } else if (profile.level >= 11) {
+            profile.tier = 2;
+          }
+        }
+        
+        await playerStore.set(profile);
+        await leaderboardStore.updatePlayer(submission.submitterId, profile.level, profile.totalXP);
+      }
+      
+      console.log(`Word submission approved: ${submissionId} by ${reviewerId} - submitter ${submission.submitterUsername} awarded +5 XP`);
+      
+      res.json({
+        success: true,
+        xpAwarded: 5,
+      });
+    } else {
+      await submissionStore.reject(submissionId, reviewerId);
+      
+      console.log(`Word submission rejected: ${submissionId} by ${reviewerId}`);
+      
+      res.json({
+        success: true,
+      });
+    }
+  } catch (error) {
+    console.error(`Error reviewing submission: ${error}`);
+    res.status(500).json({
+      status: 'error',
+      message: 'Failed to review submission',
     });
   }
 });

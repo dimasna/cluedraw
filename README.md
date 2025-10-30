@@ -2,6 +2,8 @@
 
 **ClueDraw** is an innovative Reddit-based rebus puzzle game where players create visual word puzzles by breaking words into sketches, and challenge the community to guess the original word. Think Pictionary meets word puzzles, with a progression system that rewards both creators and solvers!
 
+**Current Version**: Active development with full feature set including unlimited guessing, community word submissions, and immersive drawing mode.
+
 ### 🎮 What Is ClueDraw?
 
 ClueDraw is a social drawing game that lives inside Reddit posts. Players take turns being artists and detectives:
@@ -9,20 +11,26 @@ ClueDraw is a social drawing game that lives inside Reddit posts. Players take t
 - **Artists** receive a word and break it into 1-4 visual sketches (rebus-style)
 - **Detectives** view the sketches and try to guess the original word
 - Both roles earn XP and progress through difficulty tiers
-- The game features unlimited guessing, streak bonuses, achievements, and a global leaderboard
+- The game features **unlimited guessing**, streak bonuses, achievements, and a global leaderboard
 
 The game runs entirely within Reddit using Devvit's web platform, with drawings posted as interactive Reddit posts that anyone in the community can attempt to solve.
 
+**Key Innovation**: Unlike traditional drawing games with daily limits, ClueDraw offers **unlimited attempts** - guess as many times as you want without penalties, encouraging experimentation and learning!
+
 **How It Works:**
-1. **Create a Drawing**: Get assigned a word (like "SUNFLOWER"), break it into parts (SUN + FLOWER), and draw each part on a canvas
-2. **Post to Reddit**: Your drawing becomes a Reddit post with an engaging splash screen
-3. **Community Guesses**: Other players view your sketches and try to guess the word
-4. **Earn XP**: Creators earn XP when someone first guesses correctly; solvers earn XP for correct guesses
-5. **Level Up**: Progress through 3 difficulty tiers (Easy → Medium → Hard) as you gain XP and level up
+1. **Create a Drawing**: Click "✏️ Create Drawing" from the home screen to launch an immersive full-screen drawing session
+2. **Get Your Word**: Receive a random word based on your tier (like "SUNFLOWER")
+3. **Draw Sketches**: Break the word into parts (SUN + FLOWER) and draw each part on a touch-enabled canvas
+4. **Post to Reddit**: Your drawing becomes a Reddit post with a tier-specific splash screen
+5. **Community Guesses**: Other players view your sketches and try to guess the word
+6. **Earn XP**: Creators earn XP when the first person guesses correctly; solvers earn XP for correct guesses
+7. **Submit Words**: Suggest new words with hints for the game - earn +5 XP if moderators approve your submission
+8. **Level Up**: Progress through 3 difficulty tiers (Easy → Medium → Hard) as you gain XP and level up
 
 **What Makes This Unique:**
 - **Rebus Puzzle Mechanics**: Unlike traditional drawing games, words are broken into visual components (e.g., RAINBOW = RAIN + BOW)
 - **Letter Substitution System**: Add complexity with optional letter swaps (e.g., draw "SON" for "SUN" with U=O clue)
+- **Immersive Drawing Experience**: Full-screen drawing sessions launched via Devvit's immersive mode for distraction-free creation
 - **Dual Reward Economy**: Both creators and solvers earn XP, encouraging quality puzzles and active participation
 - **Unlimited Guessing**: No daily limits or penalties - experiment freely until you solve it
 - **Progressive Difficulty**: Unlock harder tiers as you level up, keeping the challenge fresh
@@ -30,16 +38,20 @@ The game runs entirely within Reddit using Devvit's web platform, with drawings 
 
 **Key Features:**
 - 🎨 HTML5 Canvas-based drawing with touch and mouse support
+- 🖼️ Immersive full-screen drawing mode for distraction-free creation
 - 🧩 Rebus-style puzzles with letter substitution mechanics (e.g., draw "SON" for "SUN" with U=O clue)
 - 📊 Progressive difficulty system (Easy → Medium → Hard) unlocked by leveling up
 - 🏆 20 achievements across 5 categories with claimable XP rewards
 - 📈 Global leaderboard ranked by level and XP
-- 🔥 Daily login bonuses (+5 XP) and 7-day streak rewards (+140 XP)
-- ♾️ Unlimited guessing - no daily attempt limits, guess as many times as you want
+- 🔥 Daily login bonuses (+5 XP on first activity) and 7-day streak rewards (+140 XP)
+- ♾️ **Unlimited guessing** - no daily attempt limits, guess as many times as you want!
+- 💡 **Community word submissions** - suggest new words with hints, earn +5 XP when approved
 - 📱 Mobile-first responsive design with compact 2×2 sketch grid
 - 🔔 Real-time toast notifications for XP gains and achievements
 - 🎯 Auto-focus input for instant guessing
 - 🚫 Smart detection prevents guessing your own drawings or duplicate guesses
+- 🎮 Clean, focused UI with streamlined navigation
+- 🎁 Flat XP rates by tier - no penalties for multiple attempts
 
 ### ✨ Current Implementation Status
 
@@ -49,15 +61,18 @@ The game is **fully functional** with a complete progression system:
 - Multi-sketch drawing system (1-4 sketches per word)
 - Letter substitution mechanics for creative rebus puzzles
 - Three difficulty tiers (Easy, Medium, Hard) with 10 words each
-- Unlimited guessing - no daily attempt limits
-- XP rewards based on tier and first-solver bonuses
-- 20 achievements across 5 categories
+- **Unlimited guessing** - no daily attempt limits, guess as many times as you want!
+- Flat XP rewards based on tier (Easy: 5 XP, Medium: 10 XP, Hard: 15 XP)
+- First-solver bonus: +5 XP for being the first to guess correctly
+- **Community word submissions** - players can suggest new words with hints (+5 XP when approved by moderators)
+- 20 achievements across 5 categories with claimable XP rewards
 - Global leaderboard ranked by level and XP
-- Daily login bonuses (+5 XP) and 7-day streak rewards (+140 XP for 7 days)
+- Daily login bonuses (+5 XP on first activity) and 7-day streak rewards (+140 XP for 7 days)
 
 **User Interface:**
 - Mobile-first responsive design with touch-optimized controls
-- Compact stats display showing XP and total attempts in header
+- Compact stats display showing level, XP progress, and streak in header
+- Streamlined single-column navigation layout for all action buttons
 - 2×2 sketch grid for easy viewing on all devices
 - Letter substitution clues prominently displayed at top of each sketch with yellow highlighting
 - Real-time toast notifications for XP gains and achievements
@@ -72,8 +87,9 @@ The game is **fully functional** with a complete progression system:
 - Express server with Redis data persistence
 - HTML5 Canvas for drawing with SVG export
 - Devvit platform integration for Reddit posts
-- Automatic daily reset middleware
-- Achievement tracking with progress bars
+- Two entry points: main game interface and immersive drawing creator
+- Daily login tracking with streak bonuses
+- Achievement tracking with progress bars and claimable rewards
 
 ### 🎨 Game Flow
 
@@ -102,13 +118,17 @@ The game is **fully functional** with a complete progression system:
    - Makes puzzles more challenging and rewarding
    - Visual clues displayed prominently at the top of each sketch with yellow highlighting (💡 emoji)
    - Substitution rules clearly shown (e.g., "U = O" or "T = (remove)")
+   - Primary hints automatically selected for streamlined creation
 
 3. **Dual Reward Economy**
-   - **Creators earn XP** when someone first solves their puzzle (10-30 XP based on tier and sketch count)
-   - **Solvers earn XP** for correct guesses (2-15 XP based on difficulty)
-   - First solver bonus: +5 XP for being the first to guess correctly
+   - **Creators earn XP** when the first person solves their puzzle (10-30 XP based on tier and sketch count)
+   - **Solvers earn flat XP** for correct guesses based on tier:
+     - Easy: 5 XP
+     - Medium: 10 XP
+     - Hard: 15 XP
+   - First solver bonus: +5 XP for being the first to guess correctly (total: 10/15/20 XP)
    - Encourages both creating quality puzzles and solving them
-   - No penalties - unlimited guessing means you can keep trying until you get it right
+   - **No penalties** - unlimited guessing means you can experiment freely without losing XP
 
 4. **Progressive Difficulty Tiers**
    - **Tier 1 (Easy)**: Levels 1-10 - Simple compound words like RAINBOW, FOOTBALL
@@ -118,11 +138,12 @@ The game is **fully functional** with a complete progression system:
    - Tier badges displayed with emojis (🟢 Easy, 🟡 Medium, 🔴 Hard)
 
 5. **Daily Engagement Mechanics**
-   - Unlimited guessing - no daily attempt limits
-   - Daily login bonus: +5 XP automatically awarded
+   - **Unlimited guessing** - no daily attempt limits, guess as many times as you want!
+   - Daily login bonus: +5 XP awarded on first activity each day (guessing correctly or creating a drawing)
    - 7-day streak bonus: +140 XP for consecutive logins
    - Streak counter resets if you miss a day
    - Encourages consistent play without frustrating restrictions
+   - Activity-based tracking: Daily login counted when you actually play, not just open the app
 
 6. **Community-Driven Discovery**
    - Puzzles appear as Reddit posts in the subreddit feed
@@ -156,7 +177,7 @@ The game is **fully functional** with a complete progression system:
    - Responsive layouts for all screen sizes
    - Full viewport height design (100dvh)
    - **2×2 sketch grid** for easy viewing on mobile
-   - **Compact single-row header** showing XP and attempts at a glance
+   - **Clean, streamlined interface** with focused navigation
    - Pattern background with diagonal stripes and radial gradients
    - Touch-friendly buttons with large tap targets
    - Smooth scrolling with proper overflow handling
@@ -170,16 +191,25 @@ The game is **fully functional** with a complete progression system:
     - Click to dismiss notifications early
     - Stacked notifications in top-right corner
 
-11. **Optimized Guessing Experience**
+11. **Community Word Contributions**
+    - Players can submit new words with hints directly from the home screen
+    - Simple prompt-based submission flow for quick contributions
+    - Moderator review system with approve/reject workflow
+    - Submitters earn +5 XP when their words are approved
+    - Expands the game's word database organically through community input
+    - Encourages creative hint writing with letter substitution support
+    - Tracks submission history per user for accountability
+
+12. **Optimized Guessing Experience**
     - All sketches visible at once in a 2×2 grid layout
     - Letter substitution clues displayed at the top of each sketch with yellow highlighting
     - No need to navigate between sketches
     - Clear visual feedback for correct/incorrect guesses
     - Prominent answer reveal with XP display in green banner
-    - Creator username displayed at bottom center of sketch grid
+    - Creator username displayed at bottom center of sketch grid (text only, no avatar)
     - **Auto-focus input field** for immediate typing
     - Sticky bottom input always accessible without scrolling
-    - **Clean interface** with Main Menu button for easy navigation
+    - **Streamlined header** with Main Menu button for easy navigation (no distracting counters)
     - **Smart detection**: Players cannot guess their own drawings
     - **Already-guessed protection**: Shows message if you've already solved a drawing correctly
     - **Unlimited attempts**: Keep guessing until you get it right
@@ -188,7 +218,7 @@ The game is **fully functional** with a complete progression system:
 
 #### Game Overview
 
-ClueDraw is a **two-mode game** where you can either create drawing puzzles or solve them:
+ClueDraw is a **rebus-style drawing puzzle game** where players create visual word puzzles and challenge others to guess the original word. It's a **two-mode game** where you can either create drawing puzzles or solve them:
 
 **🎨 Creator Mode**: 
 - Access from the home screen or via the "Create Drawing Challenge" menu action
@@ -196,7 +226,7 @@ ClueDraw is a **two-mode game** where you can either create drawing puzzles or s
 - Choose a hint that breaks the word into 1-4 parts
 - Draw each part on a separate canvas (60 seconds per sketch)
 - Submit your drawing, which gets posted to the subreddit
-- Earn XP when someone first guesses your drawing correctly (10-30 XP based on tier and sketch count)
+- Earn XP when the first person guesses your drawing correctly (10-30 XP based on tier and sketch count)
 
 **🔍 Guesser Mode**:
 - Browse Reddit posts in the subreddit feed
@@ -219,84 +249,144 @@ ClueDraw is a **two-mode game** where you can either create drawing puzzles or s
 #### Getting Started
 
 When you first open ClueDraw, you'll see the **Home Screen** with:
-- **Compact header** with app name and leaderboard button
+- **Compact header** with app name, refresh button, and leaderboard button
 - **Player stats card** showing your current level, XP, and progress bar to next level
 - **Tier indicator** (Easy/Medium/Hard) showing your current difficulty access
 - **Streak counter** (🔥) displaying consecutive login days
 - **Quick stats** showing drawings created and correct guesses
-- **Action buttons** to create drawings, view profile, or check achievements
+- **Navigation buttons** in a streamlined single-column layout:
+  - **✏️ Create Drawing**: Launch immersive drawing session (large orange gradient button)
+  - **💡 Submit Word**: Suggest new words with hints for the game (large green gradient button)
+  - **🎨 Mine**: View your created drawings (white button with border)
+  - **🎖️ Awards**: Check achievements and claim rewards (white button with border)
+  - **❓ Help**: Learn how to play (white button with border)
 
-You automatically receive **+5 XP** as a daily login bonus when you open the app each day! The notification system will alert you with an animated toast message.
+You automatically receive **+5 XP** as a daily login bonus when you perform your first activity each day (guessing correctly or creating a drawing). This encourages active gameplay rather than just opening the app!
 
-**First-Time Experience**: If you're a new player, the game automatically creates your profile with Level 1, 0 XP, and Easy tier access. You'll immediately receive your first daily login bonus!
+**First-Time Experience**: If you're a new player, the game automatically creates your profile with Level 1, 0 XP, and Easy tier access.
+
+---
+
+#### Submitting Word Suggestions
+
+**How to Submit Words:**
+
+1. **From Home Screen** (Primary Method):
+   - Click the **"💡 Submit Word"** button (green button in the primary actions row)
+   - A prompt appears asking for the word to guess (e.g., "RED CARPET")
+   - Enter your word and click OK
+   - Another prompt asks for hints (comma-separated)
+   - Enter hints like: `bed(b=r)+car+pet, red+car+pet`
+   - Click OK to submit
+   - Your submission is sent to the moderation queue
+
+2. **From Subreddit Menu** (Alternative):
+   - Click "Submit Word Suggestion" from the subreddit menu (3 dots)
+   - Fill out the form with word and hints
+   - Submit for moderator review
+
+**Word Submission Guidelines:**
+- **Word length**: 1-50 characters
+- **Hints**: At least 1 hint required, max 200 characters each
+- **Format**: Use comma-separated hints
+- **Letter substitutions**: Use notation like `(b=r)` to indicate letter swaps
+- **Examples**:
+  - Word: `SUNFLOWER`
+  - Hints: `sun+flower, son(o=u)+flower`
+  
+  - Word: `RED CARPET`
+  - Hints: `bed(b=r)+car+pet, red+car+pet`
+
+**Moderator Review Process:**
+- Submissions enter a pending queue
+- Moderators review via "Review Word Submissions" menu action
+- Moderators can approve or reject submissions
+- **If approved**: You earn +5 XP immediately
+- **If rejected**: No XP awarded, but you can submit again
+
+**XP Reward:**
+- **+5 XP** when your word is approved by moderators
+- XP is awarded automatically upon approval
+- May trigger level ups and tier unlocks
+- Counts toward achievement progress
+
+**Status Tracking:**
+- Submissions are tracked with status: `pending`, `approved`, or `rejected`
+- You can submit multiple words
+- Each submission is reviewed independently
 
 ---
 
 #### Creating a Drawing (Artist Mode)
 
-**Two Ways to Create Drawings:**
+**How to Start Creating:**
 
-1. **From Home Screen** (Embedded Mode):
+1. **From Home Screen** (Primary Method):
    - Click the **"✏️ Create Drawing"** button on the home screen
-   - Create your drawing within the current view
-   - Returns to home screen after submission
+   - Opens an immersive full-screen drawing session
+   - Dedicated drawing interface without distractions
+   - Closes automatically after submission, returning you to Reddit
 
-2. **From Subreddit Menu** (Full-Screen Mode):
+2. **From Subreddit Menu** (Alternative):
    - Click "Create Drawing Challenge" from the subreddit menu
-   - Opens a dedicated full-screen drawing session
-   - Provides more space for creating complex drawings
-   - Automatically closes after submission
+   - Opens the same immersive drawing creator
+   - Same functionality as creating from home screen
 
 **Step 1: Start Creating**
+- Click the **"✏️ Create Drawing"** button on the home screen
+- This launches an immersive full-screen drawing session (separate from the main app)
 - The system assigns you a random word based on your current tier
 - Words are selected from pre-defined pools (10 easy, 10 medium, 10 hard words)
 - A loading spinner appears while fetching your word
+- The primary hint is automatically selected to streamline the creation process
 - Your tier determines available word difficulties:
   - **Levels 1-10**: Easy words only
   - **Levels 11-25**: Easy or Medium (randomly selected)
   - **Levels 26+**: Easy, Medium, or Hard (randomly selected)
 
-**Step 2: Choose Your Hint**
-- Review the suggested word breakdowns displayed in the **HintDisplay** component
+**Step 2: Automatic Hint Selection**
+- The system automatically selects the primary hint to streamline the creation process
 - **Primary hints** (⭐): No letter substitutions (easier for solvers)
   - Example: RAINBOW = RAIN + BOW
-  - Displayed with green background
-- **Alternative hints** (💡): Include letter substitutions (more challenging)
-  - Example: SUNFLOWER = SON + FLOWER (where U=O)
-  - Displayed with blue background
-  - Shows letter substitution rules (e.g., "U = O")
-- Each hint shows the word parts and a description
-- Click on a hint card to select it and proceed to drawing
+- The hint determines how many sketches you'll create (1-4 parts)
+- You'll proceed directly to the drawing canvas
 
 **Step 3: Draw Your Sketches**
-- You'll draw each part of the word separately using the **DrawingCanvas** component
+- You'll draw each part of the word separately using the **DrawingCanvas** component in immersive full-screen mode
 - The canvas displays:
-  - Current word part to draw (e.g., "Draw: SUN")
-  - Letter substitution clue if applicable (e.g., "U = O")
-  - Countdown timer showing remaining time (MM:SS format)
-  - Sketch counter (e.g., "Sketch 1 of 2")
+  - All hints horizontally scrollable at the top showing word breakdowns
+  - Current sketch counter (e.g., "Sketch 1 of 2") above the canvas
+  - Navigation arrows (← →) to move between sketches
+  - Drawing tools overlay in top-left corner
+  - Action buttons at the bottom
 
-- **Drawing tools** (touch-friendly buttons):
+- **Drawing tools** (touch-friendly buttons in top-left):
   - ✏️ **Pen** (black, 3px width) - Draw your sketch
-    - Click/tap to select pen tool
+    - Click/tap to select pen tool (highlighted in orange when active)
     - Draw by clicking and dragging (mouse) or touching and dragging (touch)
   - 🧹 **Eraser** (white, 20px width) - Erase mistakes
-    - Click/tap to select eraser tool
+    - Click/tap to select eraser tool (highlighted in orange when active)
     - Erase by dragging over areas you want to remove
-  - **Undo** - Remove the last stroke/path from your drawing
-  - **Clear** - Erase the entire canvas and start over
-  - **Done** - Complete the current sketch and move to next
+
+- **Navigation features**:
+  - **← → buttons**: Navigate between sketches without losing your work (above canvas)
+  - **➕ Add Sketch button**: Add up to 4 sketches total (bottom-left)
+  - **🗑️ Delete button**: Remove the current sketch (bottom-right, must have at least 1)
+  - **Done button**: Complete the current sketch and move to next (bottom-right)
+  - Your drawings are automatically saved as you navigate between sketches
 
 - **Technical details**:
   - Canvas size: 400×400px (responsive on mobile, scales to fit screen)
   - Touch and mouse support with preventDefault to avoid scrolling
   - Path-based drawing system for smooth, continuous lines
-  - **Time limit**: 60 seconds per sketch (auto-advances on timeout with alert)
+  - **No time limit** - take as long as you need to create quality sketches
   - SVG export for efficient storage and scalable display
   - Real-time rendering with immediate visual feedback
+  - Immersive full-screen mode for distraction-free creation
 
 **Step 4: Preview & Submit**
-- Review all your sketches in a grid layout (2 columns on desktop, 1 on mobile)
+- Review all your sketches in a 2-column grid layout (responsive on all devices)
+- The preview screen uses full viewport height with scrollable content
 - Each sketch card shows:
   - Sketch number and word part
   - Letter substitution clue (if applicable)
@@ -306,30 +396,36 @@ You automatically receive **+5 XP** as a daily login bonus when you open the app
 
 - Additional options:
   - **Add Another Sketch** button (if you have fewer than 4 and more word parts available)
-  - **Start Over** button to return to hint selection
   - **Submit Drawing** button to finalize and post
 
-**Step 5: Earn XP**
-- Your drawing is posted to the subreddit as a new Reddit post
-- Post includes:
-  - **Title format**: `[Tier Emoji] ClueDraw - [TIER] (X sketch[es])`
-    - Example: "🟢 ClueDraw - EASY (2 sketches)"
+**Step 5: Success & Earn XP**
+- After submission, you'll see a success screen with:
+  - 🎉 Celebration animation
+  - Confirmation that your drawing was posted
+  - Your word and tier displayed in an orange card
+  - Information about potential XP earnings when someone first solves your drawing (💰 Potential XP Earnings section)
+  - **📍 View Post** button to navigate to your Reddit post
+- The immersive drawing session remains open - close it manually to return to Reddit
+- Your drawing appears as a new post in the subreddit feed
+
+- Your drawing is posted to the subreddit as a new Reddit post with:
+  - **Title format**: `Can you guess it? - [Tier Emoji] [TIER] (X sketch[es])`
+    - Example: "Can you guess it? - 🟢 EASY (2 sketches)"
   - **Custom splash screen** with tier-specific messaging:
-    - 🟢 Easy: "A fun puzzle to warm up your brain! Perfect for beginners."
-    - 🟡 Medium: "Can you crack this challenge? Test your skills!"
-    - 🔴 Hard: "Only the sharpest minds will solve this! Are you ready?"
+    - 🟢 Easy Challenge: "A fun puzzle to warm up your brain! Perfect for beginners."
+    - 🟡 Medium Challenge: "Can you crack this challenge? Test your skills!"
+    - 🔴 Hard Challenge: "Only the sharpest minds will solve this! Are you ready?"
   - **Play button**: "🎮 Play Now" to open the game
   - **Post metadata**: Drawing ID, tier, sketch count, creation timestamp
   - Drawing data stored in Redis (not in post content)
 
-- When someone **first guesses correctly**, you earn XP:
+- When the **first person guesses correctly**, you earn XP:
   - **Easy**: 10 XP (1 sketch), 13 XP (2), 16 XP (3), 20 XP (4)
   - **Medium**: 15 XP (1 sketch), 18 XP (2), 21 XP (3), 25 XP (4)
   - **Hard**: 20 XP (1 sketch), 23 XP (2), 26 XP (3), 30 XP (4)
-- Only the first correct guess awards creator XP
+- **Important**: Only the first correct guess awards creator XP - no additional XP for subsequent solvers
 - Your totalDrawingsCreated stat increments immediately
-- Success notification appears: "Drawing Posted! Your drawing has been posted to the subreddit"
-- Info notification: "Earn XP - You'll earn XP when someone guesses it correctly!"
+- Daily login bonus (+5 XP) is awarded when you create a drawing (first activity of the day)
 
 ---
 
@@ -347,59 +443,72 @@ You automatically receive **+5 XP** as a daily login bonus when you open the app
   - Letter substitution clues displayed **at the top** of each sketch with yellow highlighting (💡 emoji)
   - Each sketch numbered (#1, #2, etc.) if no substitution clue
   - Creator username displayed at the bottom center of the sketch grid
-  - **"← Main Menu" button** at the top for easy navigation back to home
+  - **Clean, streamlined header**: Main Menu button for easy navigation back to home
 
 - Visual layout:
   - **Mobile-optimized**: 2×2 grid on all screen sizes for consistency
-  - **Clean design**: Minimal header with just the Main Menu button
+  - **Clean, focused design**: Streamlined interface with essential navigation only
   - **Clear labeling**: Letter clues prominently displayed at top of each sketch
   - **Clue highlighting**: Yellow background with 💡 emoji for letter substitution hints
-  - **Focused viewing**: Streamlined interface maximizes space for sketches
+  - **Maximized viewing space**: Interface optimized to show sketches clearly
+  - **Pattern background**: Subtle diagonal stripes with radial gradients for visual appeal
 
 **Step 3: Make Your Guess**
-- The **GuessInput** component is located at the bottom of the screen:
+- Click the **"🎯 Guess It"** button to reveal the input field
+- The **GuessInput** component appears in a white card at the bottom:
   - Text input field (max 50 characters) with **auto-focus**
   - Placeholder text: "Your guess..."
   - **Guess** button (disabled when input is empty)
+  - **Cancel** button to hide the input and return to the "Guess It" button
 
 - Input behavior:
-  - **Auto-focuses** for immediate typing
+  - **Auto-focuses** for immediate typing when revealed
   - Guesses are **case-insensitive** (RAINBOW = rainbow)
   - Whitespace is trimmed automatically
   - Input clears after each submission
   - Real-time feedback with colored borders (green for correct, red for incorrect)
   - **Unlimited attempts**: Keep guessing until you get it right
-  - **Already guessed detection**: If you've already guessed correctly, you'll see "✓ You already guessed this correctly!" message instead of the input
-  - **Creator protection**: If you created the drawing, you'll see "🎨 You created this drawing!" message instead of the input
+  - Click **Cancel** to hide the input without submitting
+  - **Already guessed detection**: If you've already guessed correctly, you'll see "✓ You already guessed this correctly!" message in a white card instead of the button
+  - **Creator protection**: If you created the drawing, you'll see "🎨 You created this drawing!" message in a white card instead of the button
 
 **Step 4: Receive Feedback**
 - **Incorrect guess**:
-  - ❌ "Incorrect. Try again!" message appears in the sticky input area
-  - Attempt counter updates to show total attempts
+  - Red border appears on the input field
   - Input remains available for next attempt
-  - Feedback message auto-dismisses after 3 seconds
+  - Feedback clears after 3 seconds
   - **No limit**: Keep trying as many times as you need
 
 - **Correct guess**:
-  - ✅ "Correct! Well done!" message appears
+  - ✅ Success notification appears: "Correct! You guessed the word!"
   - Answer is revealed in a **large green banner** at the top of the screen
-  - Shows the correct word in large text
+  - Shows the correct word in large text (e.g., "✅ RAINBOW")
   - Displays XP earned (e.g., "+10 XP earned!")
-  - XP notification also appears as an animated toast
+  - XP notification also appears as an animated toast in the top-right corner
   - Drawing marked as solved
-  - Input remains visible so you can see the answer
+  - Input is replaced with "✓ You already guessed this correctly!" message
 
 **Step 5: Earn XP**
 XP awarded for correct guesses depends on:
 
-- **Base XP by tier**:
+- **Flat XP rates by tier**:
   - **Easy**: 5 XP
   - **Medium**: 10 XP
   - **Hard**: 15 XP
 
 - **First solver bonus**: +5 XP if you're the first person to guess correctly
+  - Total XP for first solver: 10/15/20 XP
   - Tracked separately for achievement progress
   - Only awarded once per drawing
+
+- **Daily login bonus**: +5 XP awarded on first activity each day (guess or create)
+  - Triggers automatically when you make a correct guess
+  - Also triggers when you create a drawing
+
+- **Word submission bonus**: +5 XP when moderators approve your word suggestion
+  - Submit via home screen or subreddit menu
+  - Pending submissions reviewed by moderators
+  - XP awarded immediately upon approval
 
 - **No penalties**: Unlimited guessing means you can keep trying without losing XP
 
@@ -442,12 +551,13 @@ XP awarded for correct guesses depends on:
   - Tier unlock notification appears at level 26
 
 **Daily Bonuses**
-- **Login bonus**: +5 XP automatically awarded on first app open each day
+- **Login bonus**: +5 XP awarded on first activity each day (guessing correctly or creating a drawing)
   - Checked by comparing lastLoginDate with current date
-  - Notification: "Welcome! +5 XP daily login bonus"
+  - Triggers automatically when you perform an activity
   - Updates lastLoginDate to current timestamp
+  - No notification shown (silent bonus)
 
-- **Streak tracking**: Consecutive days of logging in
+- **Streak tracking**: Consecutive days of activity
   - Increments by 1 for consecutive days (daysDiff === 1)
   - Resets to 1 if you miss a day (daysDiff > 1)
   - Displayed with 🔥 emoji on home screen
@@ -456,7 +566,7 @@ XP awarded for correct guesses depends on:
 - **7-day streak bonus**: +140 XP when you complete 7 consecutive days
   - Awarded automatically when streak reaches 7
   - Streak counter resets to 0 after bonus (can earn again)
-  - Notification: "🔥 7-day streak completed! Bonus: +140 XP"
+  - Console log: "🔥 7-day streak completed by [username]! Bonus: +140 XP"
   - May trigger multiple level ups
 
 **Achievements**
@@ -501,7 +611,8 @@ The **Achievements** component displays 20 achievements across 5 categories:
   - **Two-step reward system**: Achievements unlock automatically, then players manually claim XP
   - Claim button appears for unlocked but unclaimed achievements: "🎁 Claim +X XP"
   - Claimed achievements show "✓ Claimed" badge
-  - Notification appears with 🏆 emoji when achievement unlocks
+  - Achievement unlocks are checked via `/api/achievements/check` endpoint
+  - XP is awarded when you click the claim button via `/api/achievements/claim` endpoint
 
 **Leaderboard**
 The **Leaderboard** component displays:
@@ -527,9 +638,9 @@ The **Leaderboard** component displays:
 
 **For Creators:**
 - Use **clear, recognizable drawings** - abstract art makes puzzles too hard
-  - The canvas provides pen and eraser tools for precision
-  - Use the undo button to fix mistakes without clearing everything
-  - 60 seconds is plenty of time - don't rush
+  - The canvas provides pen (✏️) and eraser (🧹) tools for precision
+  - Navigate between sketches using ← and → buttons without losing your work
+  - No time limit - take as long as you need to create quality sketches
   
 - **More sketches = higher XP** when someone solves it (but also harder to solve)
   - 1 sketch: 10-20 XP depending on tier
@@ -586,10 +697,17 @@ The **Leaderboard** component displays:
   - Progress bars show how close you are
   - Some achievements unlock naturally through play
   
-- **Balance creating and solving** - both activities earn XP
+- **Balance creating, solving, and contributing** - all activities earn XP
   - Creating: 10-30 XP per first solve
-  - Solving: 2-15 XP per correct guess + bonuses
+  - Solving: 5-20 XP per correct guess (tier-based + first solver bonus)
+  - Word submissions: +5 XP per approved word
   - Diversify your gameplay for maximum XP
+  
+- **Submit word suggestions** to expand the game and earn XP
+  - Click "💡 Submit Word" on home screen
+  - Provide creative hints with letter substitutions
+  - Earn +5 XP when moderators approve your word
+  - Help grow the word database for all players
   
 - **Play daily** to maximize XP from login bonuses
   - +5 XP daily login bonus
@@ -601,7 +719,9 @@ The **Leaderboard** component displays:
 - **Focus on achievements** that are close to completion for quick XP boosts
 - **Create drawings at different tiers** to appeal to various skill levels
 - **Time your guesses** - if a drawing is new, you have a better chance at first solver bonus
+- **Submit quality word suggestions** with creative hints for easy +5 XP rewards
 - **Use the profile screen** to track your stats and identify areas to improve
+- **Contribute to the community** by submitting words that are fun and challenging
 
 ### 🛠️ Technology Stack
 
@@ -652,8 +772,9 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - **Monorepo**: Single repository with multiple TypeScript projects
 - **Client-Server Split**: Clear API boundaries with shared types
 - **Two Entry Points**: 
-  - `index.html` → `main.tsx` → `App.tsx` (main game interface)
-  - `drawing.html` → `drawing-main.tsx` → `DrawingApp.tsx` (full-screen drawing session)
+  - `index.html` → `main.tsx` → `App.tsx` (main game interface with home screen, guessing, leaderboard, etc.)
+  - `drawing.html` → `drawing.tsx` → `DrawingApp.tsx` (immersive full-screen drawing creator)
+- **Immersive Drawing Mode**: Uses Devvit's `emitEffect` API to open drawing sessions in full-screen immersive mode
 - **API-First Design**: All client-server communication via RESTful `/api/` endpoints
 
 **Client (`src/client/`)**
@@ -666,9 +787,9 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 **Server (`src/server/`)**
 - Express.js server handling API endpoints
 - All endpoints prefixed with `/api/` per Devvit requirements
-- Redis for data persistence (player profiles, drawings, attempts)
+- Redis for data persistence (player profiles, drawings, leaderboard)
 - Reddit API integration for post creation and user authentication
-- Daily reset middleware for attempt limit management
+- Daily login tracking with streak bonuses
 
 **Shared (`src/shared/`)**
 - TypeScript interfaces for type safety across client-server boundary
@@ -679,8 +800,8 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 
 **Client Components:**
 - `App.tsx`: Main application shell with routing and global state
-- `HomeScreen.tsx`: Landing page with player stats and navigation
-- `DrawingCreator.tsx`: Multi-step drawing creation flow
+- `HomeScreen.tsx`: Landing page with player stats, navigation, and immersive drawing launcher
+- `DrawingCreator.tsx`: Multi-step drawing creation flow (used in immersive mode)
 - `DrawingCanvas.tsx`: HTML5 canvas with touch/mouse drawing support
 - `DrawingViewer.tsx`: Display and guess interface for drawings
 - `GuessInput.tsx`: Input field with validation and feedback
@@ -688,10 +809,19 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - `Achievements.tsx`: Achievement tracking with progress bars
 - `ProfileScreen.tsx`: Player statistics and progression
 - `Notification.tsx`: Toast notification system with animations
+- `drawing.tsx`: Standalone entry point for immersive drawing sessions
 
 **Server Modules:**
 - `index.ts`: Express server with API endpoints and middleware
+  - Player management endpoints (`/api/player/*`)
+  - Drawing endpoints (`/api/drawing/*`)
+  - Achievement endpoints (`/api/achievements/*`)
+  - Word submission endpoints (`/api/words/*`)
+  - Menu action handlers (`/internal/menu/*`)
+  - Form submission handlers (`/internal/form/*`)
 - `core/redis.ts`: Redis data access layer with store classes
+  - `PlayerProfileStore`, `DrawingStore`, `GuessAttemptStore`
+  - `LeaderboardStore`, `AchievementStore`, `WordSubmissionStore`
 - `core/words.ts`: Word database with hints and tier management
 - `core/achievements.ts`: Achievement definitions and logic
 - `core/post.ts`: Reddit post creation functionality
@@ -712,7 +842,7 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - `drawing:{drawingId}`: Hash storing Drawing data
   - Fields: id, creatorId, creatorUsername, word, tier, sketches (JSON), sketchCount, isSolved, firstCorrectGuesserId, createdAt, postId
 - `attempts:{userId}:{drawingId}`: Hash storing GuessAttempt
-  - Fields: drawingId, userId, dailyAttempts, totalAttempts, lastAttemptDate, isLocked
+  - Fields: drawingId, userId, totalAttempts, hasGuessedCorrectly (tracks if user already solved this drawing)
 
 **Leaderboard & Rankings:**
 - `leaderboard`: Sorted set with composite score (level × 1,000,000 + totalXP)
@@ -731,11 +861,17 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - `words:medium`: JSON array of medium tier words
 - `words:hard`: JSON array of hard tier words
 
-**Daily Reset System:**
-- `daily:reset:flag`: Last reset date (YYYY-MM-DD format)
-  - Checked on every API call via middleware
-  - Triggers reset when date changes
-  - Individual attempt records reset on-demand when accessed
+**Word Submissions:**
+- `word:submission:{id}`: Hash storing WordSubmission data
+  - Fields: id, word, hints (JSON), submitterId, submitterUsername, status (pending/approved/rejected), reviewedBy, reviewedAt, createdAt
+- `word:submissions:pending`: JSON array of pending submission IDs
+- `word:submissions:by:user:{userId}`: JSON array of user's submission IDs
+
+**Daily Login System:**
+- Daily login bonus (+5 XP) awarded on first activity each day (guessing correctly or creating a drawing)
+- Streak tracking for consecutive days (increments by 1 for consecutive days, resets to 1 if you miss a day)
+- 7-day streak bonus (+140 XP) when streak reaches 7, then streak resets to 0
+- No daily attempt limits - unlimited guessing on all drawings
 
 **Indexes (for efficient queries):**
 - `drawings:by:creator:{userId}:{drawingId}`: Creator's drawing index
@@ -766,8 +902,7 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 **Drawing Tools:**
 - **Pen**: Black stroke, 3px width, round cap and join
 - **Eraser**: White stroke, 20px width (draws white over existing content)
-- **Undo**: Removes last complete path from paths array
-- **Clear**: Resets entire paths array
+- No undo or clear buttons (use eraser to fix mistakes)
 
 **Touch & Mouse Support:**
 - Unified event handling for both input types
@@ -776,11 +911,10 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - `touchend`/`mouseup`: Complete path and add to paths array
 - `preventDefault()` on all touch events to prevent scrolling
 
-**Timer System:**
-- 60-second countdown per sketch
-- Displays as MM:SS format
-- Auto-advances to next sketch on timeout
-- Alert notification when time expires
+**No Time Limit:**
+- Take as long as you need to create quality sketches
+- Navigate between sketches freely using ← → buttons
+- Drawings are automatically saved as you navigate
 
 ### Mobile Responsiveness
 
@@ -788,7 +922,8 @@ ClueDraw is built as a full-stack Devvit application with clear separation betwe
 - **Touch-optimized** drawing canvas with gesture prevention
 - **Responsive grid layouts**: 2×2 sketch grid on all screen sizes for consistency
 - **Large touch targets**: Minimum 44×44px for all interactive elements
-- **Compact headers**: Single-row design maximizes content space
+- **Simplified headers**: Clean design with essential navigation only
+- **Single-column navigation**: Streamlined button layout for easy thumb access on mobile
 - **Scrollable content areas** with proper overflow handling
 - **Auto-scaling canvas**: 400×400px canvas scales to fit mobile screens
 - **Sticky bottom input**: Always accessible without scrolling
@@ -837,15 +972,21 @@ The app is configured with:
 - **Reddit API**: Enabled for post creation and user authentication
   - Permissions: `SUBMIT_POST`, `SUBSCRIBE_TO_SUBREDDIT`
 - **Post Configuration**: 
-  - Two entry points: `default` (inline) and `drawingSession` (tall height)
+  - Two entry points:
+    - `default` (index.html): Main game interface with home screen, guessing, leaderboard
+    - `drawing` (drawing.html): Immersive full-screen drawing creator
   - Directory: `dist/client`
-  - Entry: `index.html`
+  - Height: `tall` for optimal viewing experience
 - **Server Configuration**:
   - Directory: `dist/server`
   - Entry: `index.cjs` (CommonJS format)
 - **Menu Actions**:
-  - "Create Drawing Challenge" - Opens full-screen drawing session (all users)
-  - "Open Drawing Session" - Alternative menu action for drawing creation
+  - "Create Drawing Challenge" - Opens immersive drawing session from subreddit menu (all users)
+  - "Submit Word Suggestion" - Opens word submission form (all users)
+  - "Review Word Submissions" - Opens moderator review interface (moderators only)
+- **Forms**:
+  - `submitWordForm`: Word submission form with word and hints fields
+  - `reviewWordForm`: Moderator review form with approve/reject options
 - **Triggers**:
   - `onAppInstall`: Creates welcome post when app is installed on a subreddit
 - **Dev Configuration**:
@@ -864,16 +1005,28 @@ Optional environment variables can be set in `.env`:
 - **Hard (Levels 26+)**: Complex words, higher XP rewards
 
 ### XP System
-- **Guessing**: 2-15 XP based on tier and attempt number
-- **Creating**: 10-30 XP when someone first guesses your drawing
-- **Daily Login**: 5 XP per day
-- **7-Day Streak**: 140 XP bonus
-- **Achievements**: Various XP rewards
+- **Guessing**: Flat rates by tier (Easy: 5 XP, Medium: 10 XP, Hard: 15 XP)
+  - First solver bonus: +5 XP (total: 10/15/20 XP)
+  - Unlimited attempts - no penalties for wrong guesses
+- **Creating**: 10-30 XP when the first person guesses your drawing correctly (based on tier and sketch count)
+  - Only awarded on first correct guess
+  - No additional XP for subsequent correct guesses
+- **Word Submissions**: 5 XP per approved word suggestion
+  - Submit via home screen or subreddit menu
+  - Moderators review and approve/reject submissions
+  - XP awarded immediately upon approval
+- **Daily Login**: 5 XP per day (awarded on first activity: guessing correctly or creating a drawing)
+- **7-Day Streak**: 140 XP bonus when streak reaches 7 consecutive days
+- **Achievements**: Various XP rewards (10-250 XP per achievement, claimable after unlock)
 
 ### Guessing System
-- Unlimited attempts per drawing
+- **Unlimited attempts** per drawing - no daily limits
+- Flat XP rates based on tier (Easy: 5 XP, Medium: 10 XP, Hard: 15 XP)
+- First solver bonus: +5 XP (total: 10/15/20 XP)
 - No penalties for incorrect guesses
 - Keep trying until you solve it!
+- Can only solve each drawing once (prevents duplicate XP)
+- Cannot guess your own drawings
 
 ## Cursor Integration
 

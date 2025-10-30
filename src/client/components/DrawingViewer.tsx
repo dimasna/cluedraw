@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Drawing } from '../../shared/types/models';
-import type { AttemptsResponse, GuessResponse } from '../../shared/types/api';
+import type { GuessResponse } from '../../shared/types/api';
 import { GuessInput } from './GuessInput';
 import { useNotifications } from '../hooks/useNotifications';
 
@@ -12,7 +12,6 @@ interface DrawingViewerProps {
 
 export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack }) => {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
-  const [attempts, setAttempts] = useState<AttemptsResponse | null>(null);
   const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +22,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
   const [creatorUsername, setCreatorUsername] = useState<string>('');
   const [currentUsername, setCurrentUsername] = useState<string>('');
   const [alreadyGuessed, setAlreadyGuessed] = useState(false);
+  const [showGuessInput, setShowGuessInput] = useState(false);
 
   const { showXPGain, showSuccess } = useNotifications();
 
@@ -58,26 +58,6 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
       const drawingData: Drawing = await drawingResponse.json();
       setDrawing(drawingData);
 
-      // Fetch attempts data with timeout
-      const attemptsController = new AbortController();
-      const attemptsTimeout = setTimeout(() => attemptsController.abort(), 10000);
-
-      const attemptsResponse = await fetch(`/api/drawing/${drawingId}/attempts`, {
-        signal: attemptsController.signal,
-      });
-      clearTimeout(attemptsTimeout);
-
-      if (!attemptsResponse.ok) {
-        throw new Error(`Failed to load attempts (${attemptsResponse.status})`);
-      }
-      const attemptsData: AttemptsResponse = await attemptsResponse.json();
-      setAttempts(attemptsData);
-
-      // Check if user has already guessed correctly
-      if (attemptsData.hasGuessedCorrectly) {
-        setAlreadyGuessed(true);
-      }
-
       // Fetch player profile for username
       try {
         const profileResponse = await fetch('/api/player/profile');
@@ -90,7 +70,8 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
       }
 
       // Set creator username from drawing data
-      setCreatorUsername(drawingData.creatorUsername || drawingData.creatorId);
+      const username = drawingData.creatorUsername || drawingData.creatorId;
+      setCreatorUsername("u/" + username);
 
       setLoading(false);
       setRetryCount(0); // Reset retry count on success
@@ -117,7 +98,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
   };
 
   const handleGuess = async (guess: string) => {
-    if (!drawing || !attempts || submittingGuess) return;
+    if (!drawing || submittingGuess) return;
 
     try {
       setSubmittingGuess(true);
@@ -162,19 +143,10 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
         // Don't auto-close, let user see the answer
       }
 
-      // Update attempts
-      const updatedAttempts: AttemptsResponse = {
-        dailyAttempts: 0, // No daily limit
-        totalAttempts: (attempts.totalAttempts || 0) + 1,
-        isLocked: false, // Never locked
-        hasGuessedCorrectly: result.correct || (attempts.hasGuessedCorrectly ?? false),
-      };
-
-      if (attempts.resetTime) {
-        updatedAttempts.resetTime = attempts.resetTime;
+      // Update already guessed status
+      if (result.correct) {
+        setAlreadyGuessed(true);
       }
-
-      setAttempts(updatedAttempts);
 
       // Clear feedback after 3 seconds
       setTimeout(() => {
@@ -265,7 +237,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
     );
   }
 
-  if (!drawing || !attempts) {
+  if (!drawing) {
     return (
       <>
         <style>{`
@@ -296,15 +268,6 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
       {/* Main Content - No Scroll, Fit to Screen */}
       <div className="flex-1 flex flex-col p-3 overflow-y-auto">
         <div className="flex-1 flex flex-col max-w-2xl mx-auto w-full">
-          {/* Main Menu Button */}
-          <div className="flex justify-start items-center mb-3">
-            <button
-              onClick={onBack}
-              className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200"
-            >
-              ← Main Menu
-            </button>
-          </div>
 
           {/* Answer Reveal */}
           {answer && (
@@ -345,7 +308,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
                 </div>
               ))}
             </div>
-            {/* Creator Name at Bottom Center */}
+            {/* Creator Name at Bottom Center with Avatar */}
             <div className="text-center mt-1.5 pt-1 border-t border-gray-200">
               <span className="text-[10px] text-gray-600">
                 Created by <span className="font-semibold text-[#FF4500]">{creatorUsername || 'Loading...'}</span>
@@ -370,26 +333,49 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack 
 
           {/* Guess Input or Creator Message */}
           {!answer && (
-            <div className="bg-white rounded-lg shadow-md p-2 relative z-10">
+            <>
               {drawing.creatorId === currentUsername ? (
-                <div className="text-center py-3">
-                  <p className="text-sm font-semibold text-gray-700 mb-1">🎨 You created this drawing!</p>
-                  <p className="text-xs text-gray-500">Wait for others to guess your masterpiece</p>
+                <div className="bg-white rounded-lg shadow-md p-2 relative z-10">
+                  <div className="text-center py-3">
+                    <p className="text-sm font-semibold text-gray-700 mb-1">🎨 You created this drawing!</p>
+                    <p className="text-xs text-gray-500">Wait for others to guess your masterpiece</p>
+                  </div>
                 </div>
               ) : alreadyGuessed ? (
-                <div className="text-center py-3">
-                  <p className="text-sm font-semibold text-green-700 mb-1">✓ You already guessed this correctly!</p>
-                  <p className="text-xs text-gray-600">Check out other drawings to earn more XP</p>
+                <div className="bg-white rounded-lg shadow-md p-2 relative z-10">
+                  <div className="text-center py-3">
+                    <p className="text-sm font-semibold text-green-700 mb-1">✓ You already guessed this correctly!</p>
+                    <p className="text-xs text-gray-600">Check out other drawings to earn more XP</p>
+                  </div>
+                </div>
+              ) : !showGuessInput ? (
+                <div className="text-center">
+                  <button
+                    onClick={() => setShowGuessInput(true)}
+                    className="px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white text-base font-bold rounded-lg hover:scale-105 active:scale-95 transition-transform shadow-lg"
+                  >
+                    🎯 Guess It
+                  </button>
                 </div>
               ) : (
-                <GuessInput
-                  onSubmit={handleGuess}
-                  disabled={submittingGuess || alreadyGuessed}
-                  attemptsRemaining={0} // Unlimited attempts
-                  feedback={feedback}
-                />
+                <div className="bg-white rounded-lg shadow-md p-2 relative z-10">
+                  <div className="flex flex-col gap-2">
+                    <GuessInput
+                      onSubmit={handleGuess}
+                      disabled={submittingGuess || alreadyGuessed}
+                      attemptsRemaining={0} // Unlimited attempts
+                      feedback={feedback}
+                    />
+                    <button
+                      onClick={() => setShowGuessInput(false)}
+                      className="px-4 py-2 bg-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-300 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
               )}
-            </div>
+            </>
           )}
         </div>
       </div>

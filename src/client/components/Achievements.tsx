@@ -23,8 +23,24 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
   const [claiming, setClaiming] = useState<string | null>(null);
 
   useEffect(() => {
-    loadAchievements();
+    // First check for any unlockable achievements, then load
+    checkAchievements();
   }, []);
+
+  const checkAchievements = async () => {
+    try {
+      // Trigger achievement check on the server
+      await fetch('/api/achievements/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (err) {
+      console.error('Error checking achievements:', err);
+    } finally {
+      // Load achievements regardless of check result
+      loadAchievements();
+    }
+  };
 
   const loadAchievements = async () => {
     try {
@@ -78,16 +94,21 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
     const current = data.progress[achievement.id] || 0;
     const target = achievement.requirement.target;
     
+    // Ensure progress doesn't exceed 100%
     return Math.min(100, (current / target) * 100);
   };
 
   const getCurrentProgress = (achievement: Achievement): number => {
     if (!data) return 0;
     
-    // If unlocked, show target value
-    if (isUnlocked(achievement.id)) return achievement.requirement.target;
+    const target = achievement.requirement.target;
     
-    return data.progress[achievement.id] || 0;
+    // If unlocked, show target value (capped at target)
+    if (isUnlocked(achievement.id)) return target;
+    
+    // Cap current progress at target to prevent exceeding requirement
+    const current = data.progress[achievement.id] || 0;
+    return Math.min(current, target);
   };
 
   const isUnlocked = (achievementId: string): boolean => {
@@ -238,23 +259,31 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
                     )}
                     
                     <div className="mt-2 flex items-center gap-2">
-                      {unlocked && !isClaimed(achievement.id) ? (
-                        <button
-                          onClick={() => handleClaim(achievement.id, achievement.xpReward)}
-                          disabled={claiming === achievement.id}
-                          className="px-4 py-2 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-sm font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                        >
-                          {claiming === achievement.id ? 'Claiming...' : `🎁 Claim +${achievement.xpReward} XP`}
-                        </button>
+                      {unlocked ? (
+                        isClaimed(achievement.id) ? (
+                          <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                            ✓ Claimed
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => handleClaim(achievement.id, achievement.xpReward)}
+                            disabled={claiming === achievement.id}
+                            className="px-4 py-2 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-sm font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                          >
+                            {claiming === achievement.id ? 'Claiming...' : `🎁 Claim +${achievement.xpReward} XP`}
+                          </button>
+                        )
                       ) : (
-                        <div className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold ${
-                          unlocked 
-                            ? 'bg-green-100 text-green-700' 
-                            : 'bg-[#FFF8F0] text-[#FF4500]'
-                        }`}>
-                          {unlocked ? '✓ Claimed' : `+${achievement.xpReward} XP`}
-                        </div>
+                        <button
+                          disabled
+                          className="px-4 py-2 bg-gray-300 text-gray-500 rounded-xl text-sm font-semibold cursor-not-allowed opacity-60"
+                        >
+                          🔒 Locked
+                        </button>
                       )}
+                      <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FFF8F0] text-[#FF4500]">
+                        +{achievement.xpReward} XP
+                      </div>
                     </div>
                   </div>
                 </div>

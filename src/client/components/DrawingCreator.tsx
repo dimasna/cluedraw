@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { DrawingCanvas, type Path } from './DrawingCanvas.js';
 import { HintDisplay } from './HintDisplay.js';
 import type { HintSuggestion, Sketch, DrawingSubmission } from '../../shared/types/models.js';
+import { navigateTo } from '@devvit/web/client';
 
 interface DrawingCreatorProps {
   playerTier: 1 | 2 | 3;
@@ -28,7 +29,9 @@ export const DrawingCreator = ({
   const [sketchStartTime, setSketchStartTime] = useState(Date.now());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  
+  const [postId, setPostId] = useState<string | null>(null);
+  const [subredditName, setSubredditName] = useState<string | null>(null);
+
   // Store paths for each sketch to preserve drawings when navigating
   const [sketchPaths, setSketchPaths] = useState<Map<number, Path[]>>(new Map());
 
@@ -56,7 +59,7 @@ export const DrawingCreator = ({
       setWord(data.word);
       setTier(data.tier);
       setHints(data.hints);
-      
+
       // Auto-select primary hint and skip hint selection screen
       const primaryHint = data.hints.find((h: HintSuggestion) => h.type === 'primary') || data.hints[0];
       if (primaryHint) {
@@ -72,7 +75,7 @@ export const DrawingCreator = ({
 
   const handleHintSelect = (hint: HintSuggestion) => {
     setSelectedHint(hint);
-    
+
     // Initialize sketches based on hint breakdown
     const initialSketches: Sketch[] = hint.breakdown.map((wordPart, index) => {
       const sketch: Sketch = {
@@ -86,7 +89,7 @@ export const DrawingCreator = ({
       }
       return sketch;
     });
-    
+
     setSketches(initialSketches);
     setCurrentSketchIndex(0);
     setSketchStartTime(Date.now());
@@ -95,7 +98,7 @@ export const DrawingCreator = ({
 
   const handleSketchComplete = (svgData: string) => {
     const timeSpent = Math.floor((Date.now() - sketchStartTime) / 1000);
-    
+
     // Update current sketch
     const updatedSketches = [...sketches];
     const currentSketch = updatedSketches[currentSketchIndex];
@@ -138,13 +141,13 @@ export const DrawingCreator = ({
     // Add a new sketch with the next word part
     const newWordPart = selectedHint.breakdown[sketches.length] || 'PART';
     const newSubstitution = selectedHint.substitutions[sketches.length];
-    
+
     const newSketch: Sketch = {
       svgData: '',
       wordPart: newWordPart,
       timeSpent: 0,
     };
-    
+
     if (newSubstitution) {
       newSketch.substitution = newSubstitution;
     }
@@ -165,7 +168,7 @@ export const DrawingCreator = ({
   const handleSubmit = async () => {
     // Prevent multiple submissions
     if (submitting) return;
-    
+
     // Validate all sketches have SVG data
     const incompleteSketches = sketches.filter(s => !s.svgData);
     if (incompleteSketches.length > 0) {
@@ -176,7 +179,7 @@ export const DrawingCreator = ({
     try {
       setSubmitting(true);
       setError(null);
-      
+
       const submission: DrawingSubmission = {
         word,
         tier,
@@ -193,6 +196,10 @@ export const DrawingCreator = ({
       if (!response.ok) {
         throw new Error('Failed to submit drawing');
       }
+
+      const result = await response.json();
+      setPostId(result.postId);
+      setSubredditName(result.subredditName);
 
       // Show success screen instead of auto-closing
       setStep('success');
@@ -276,7 +283,7 @@ export const DrawingCreator = ({
       currentSketch.svgData = svgData;
     }
     setSketches(updatedSketches);
-    
+
     // Save paths for this sketch
     const newSketchPaths = new Map(sketchPaths);
     newSketchPaths.set(currentSketchIndex, paths);
@@ -286,7 +293,7 @@ export const DrawingCreator = ({
   const handlePrevSketch = (currentSvgData: string, paths: Path[]) => {
     // Save current sketch before navigating
     handleSaveCurrentSketch(currentSvgData, paths);
-    
+
     if (currentSketchIndex > 0) {
       setCurrentSketchIndex(currentSketchIndex - 1);
     }
@@ -295,7 +302,7 @@ export const DrawingCreator = ({
   const handleNextSketch = (currentSvgData: string, paths: Path[]) => {
     // Save current sketch before navigating
     handleSaveCurrentSketch(currentSvgData, paths);
-    
+
     if (currentSketchIndex < sketches.length - 1) {
       setCurrentSketchIndex(currentSketchIndex + 1);
     }
@@ -309,7 +316,7 @@ export const DrawingCreator = ({
 
     const updatedSketches = sketches.filter((_, i) => i !== currentSketchIndex);
     setSketches(updatedSketches);
-    
+
     // Adjust current index if needed
     if (currentSketchIndex >= updatedSketches.length) {
       setCurrentSketchIndex(updatedSketches.length - 1);
@@ -321,107 +328,124 @@ export const DrawingCreator = ({
     if (!currentSketch) return null;
 
     return (
-      <DrawingCanvas
-        width={400}
-        height={400}
-        wordPart={currentSketch.wordPart}
-        {...(currentSketch.substitution && { substitution: currentSketch.substitution })}
-        hints={hints}
-        currentSketchIndex={currentSketchIndex}
-        totalSketches={sketches.length}
-        initialPaths={sketchPaths.get(currentSketchIndex) || []}
-        onComplete={handleSketchComplete}
-        onAddSketch={handleAddSketch}
-        onPrevSketch={handlePrevSketch}
-        onNextSketch={handleNextSketch}
-        onDeleteSketch={handleDeleteCurrentSketch}
-      />
+      <div className="flex flex-col h-screen max-h-screen bg-gradient-to-b from-[#FFF8F0] to-white">
+        {/* Compact Word Display Header */}
+        <div className="flex-shrink-0 px-3 py-2 bg-white/80 backdrop-blur-sm border-b-2 border-[#EDEFF1]">
+          <div className="flex items-center justify-center gap-2 text-center">
+            <span className="text-lg md:text-xl font-bold text-[#FF4500]">{word}</span>
+            <span className="text-xs text-gray-500 uppercase font-semibold px-2 py-0.5 bg-gray-100 rounded">
+              {tier}
+            </span>
+          </div>
+        </div>
+
+        {/* Canvas Container */}
+        <div className="flex-1 overflow-hidden">
+          <DrawingCanvas
+            width={400}
+            height={400}
+            wordPart={currentSketch.wordPart}
+            {...(currentSketch.substitution && { substitution: currentSketch.substitution })}
+            hints={hints}
+            currentSketchIndex={currentSketchIndex}
+            totalSketches={sketches.length}
+            initialPaths={sketchPaths.get(currentSketchIndex) || []}
+            onComplete={handleSketchComplete}
+            onAddSketch={handleAddSketch}
+            onPrevSketch={handlePrevSketch}
+            onNextSketch={handleNextSketch}
+            onDeleteSketch={handleDeleteCurrentSketch}
+          />
+        </div>
+      </div>
     );
   }
 
   if (step === 'preview') {
     return (
-      <div className="flex flex-col min-h-screen p-4 gap-4 max-w-4xl mx-auto bg-gradient-to-b from-[#FFF8F0] to-white">
-        <div className="text-center px-2">
+      <div className="flex flex-col h-screen max-h-screen bg-gradient-to-b from-[#FFF8F0] to-white">
+        <div className="text-center px-2 py-4 flex-shrink-0">
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Preview Your Drawing</h2>
           <p className="text-lg md:text-xl mt-2 font-bold text-[#FF4500]">Word: {word}</p>
           <p className="text-sm text-gray-600 uppercase font-semibold">Tier: {tier}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          {sketches.map((sketch, index) => (
-            <div key={index} className="border-2 border-[#EDEFF1] rounded-xl p-2 bg-white shadow-lg flex flex-col">
-              <div className="text-center mb-2">
-                <h3 className="font-bold text-sm text-gray-900">Sketch {index + 1}</h3>
-                <p className="text-xs font-semibold text-[#FF4500]">{sketch.wordPart}</p>
-                {sketch.substitution && (
-                  <p className="text-xs text-gray-600">{sketch.substitution.display}</p>
-                )}
-              </div>
-              
-              {sketch.svgData ? (
-                <div 
-                  className="border border-gray-200 rounded bg-white w-full aspect-square overflow-hidden"
-                  style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center' 
-                  }}
-                >
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          <div className="grid grid-cols-2 gap-3 max-w-4xl mx-auto">
+            {sketches.map((sketch, index) => (
+              <div key={index} className="border-2 border-[#EDEFF1] rounded-xl p-2 bg-white shadow-lg flex flex-col">
+                <div className="text-center mb-2">
+                  <h3 className="font-bold text-sm text-gray-900">Sketch {index + 1}</h3>
+                  <p className="text-xs font-semibold text-[#FF4500]">{sketch.wordPart}</p>
+                  {sketch.substitution && (
+                    <p className="text-xs text-gray-600">{sketch.substitution.display}</p>
+                  )}
+                </div>
+
+                {sketch.svgData ? (
                   <div
-                    dangerouslySetInnerHTML={{ __html: sketch.svgData }}
-                    style={{ 
-                      width: '100%', 
-                      height: '100%',
+                    className="border border-gray-200 rounded bg-white w-full aspect-square overflow-hidden"
+                    style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center'
                     }}
-                  />
-                </div>
-              ) : (
-                <div className="border border-gray-200 rounded w-full aspect-square flex items-center justify-center text-gray-400 text-sm">
-                  No drawing
-                </div>
-              )}
-
-              <div className="flex gap-2 mt-2">
-                <button
-                  className="flex-1 px-3 py-2 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-xs font-semibold shadow-md"
-                  onClick={() => handleRestartSketch(index)}
-                >
-                  Restart
-                </button>
-                {sketches.length > 1 && (
-                  <button
-                    className="px-3 py-2 bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-xs font-semibold shadow-md"
-                    onClick={() => handleRemoveSketch(index)}
                   >
-                    Remove
-                  </button>
+                    <div
+                      dangerouslySetInnerHTML={{ __html: sketch.svgData }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="border border-gray-200 rounded w-full aspect-square flex items-center justify-center text-gray-400 text-sm">
+                    No drawing
+                  </div>
                 )}
+
+                <div className="flex gap-2 mt-2">
+                  <button
+                    className="flex-1 px-3 py-2 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-xs font-semibold shadow-md"
+                    onClick={() => handleRestartSketch(index)}
+                  >
+                    Restart
+                  </button>
+                  {sketches.length > 1 && (
+                    <button
+                      className="px-3 py-2 bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-xs font-semibold shadow-md"
+                      onClick={() => handleRemoveSketch(index)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {sketches.length < 4 && selectedHint && sketches.length < selectedHint.breakdown.length && (
-          <button
-            className="px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg"
-            onClick={handleAddSketch}
-          >
-            ➕ Add Another Sketch (Max 4)
-          </button>
-        )}
+          {sketches.length < 4 && selectedHint && sketches.length < selectedHint.breakdown.length && (
+            <button
+              className="px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg"
+              onClick={handleAddSketch}
+            >
+              ➕ Add Another Sketch (Max 4)
+            </button>
+          )}
 
-        <div className="flex flex-col gap-3">
-          <button
-            className="w-full px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-            onClick={handleSubmit}
-            disabled={submitting}
-          >
-            {submitting ? 'Submitting...' : 'Submit Drawing'}
-          </button>
+          <div className="flex flex-col gap-3 mt-4">
+            <button
+              className="w-full px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? 'Submitting...' : 'Submit Drawing'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -433,28 +457,60 @@ export const DrawingCreator = ({
         <div className="max-w-md w-full bg-white/90 backdrop-blur-sm rounded-xl shadow-lg p-6 border-2 border-[#EDEFF1] text-center">
           {/* Success Icon */}
           <div className="text-6xl mb-4 animate-bounce">🎉</div>
-          
+
           {/* Success Message */}
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Drawing Posted!</h2>
           <p className="text-base text-gray-700 mb-4">
             Your drawing has been posted to the subreddit
           </p>
-          
-          {/* Info Card */}
+
+          {/* XP Earnings Card */}
           <div className="bg-gradient-to-br from-[#FFF8F0] to-white rounded-xl p-4 border-2 border-[#FF4500] mb-6">
-            <p className="text-sm font-semibold text-gray-900 mb-2">💰 Earn XP</p>
-            <p className="text-sm text-gray-700">
-              You'll earn +5 XP each time someone guesses your drawing correctly!
+            <p className="text-sm font-semibold text-gray-900 mb-2">💰 Potential XP Earnings</p>
+            <p className="text-sm text-gray-700 mb-3">
+              When someone first solves your drawing:
             </p>
+            <div className="bg-white rounded-lg p-3 border border-[#FF4500]">
+              <p className="text-2xl font-bold text-[#FF4500]">
+                +{(() => {
+                  const creatorBaseXP = {
+                    easy: [10, 13, 16, 20],
+                    medium: [15, 18, 21, 25],
+                    hard: [20, 23, 26, 30],
+                  };
+                  const sketchIndex = Math.min(sketches.length - 1, 3);
+                  return creatorBaseXP[tier][sketchIndex];
+                })()} XP
+              </p>
+              <p className="text-xs text-gray-600 mt-1">
+                {tier.charAt(0).toUpperCase() + tier.slice(1)} tier • {sketches.length} sketch{sketches.length > 1 ? 'es' : ''}
+              </p>
+            </div>
           </div>
-          
+
           {/* Word Display */}
           <div className="bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl p-4 mb-6">
             <p className="text-xs opacity-90 mb-1">Your Word</p>
             <p className="text-2xl font-bold">{word}</p>
             <p className="text-xs opacity-90 mt-1">{tier.charAt(0).toUpperCase() + tier.slice(1)} Tier</p>
           </div>
-          
+
+          {/* Action Buttons */}
+          <div className="flex flex-col gap-3">
+            {postId && subredditName && (
+              <button
+                className="w-full px-6 py-3 bg-gradient-to-br from-[#FF4500] to-[#CC3700] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg"
+                onClick={() => {
+                  // Remove t3_ prefix if present
+                  const cleanPostId = postId.replace('t3_', '');
+                  navigateTo(`https://www.reddit.com/r/${subredditName}/comments/${cleanPostId}`);
+                }}
+              >
+                📍 View Post
+              </button>
+            )}
+          </div>
+
         </div>
       </div>
     );

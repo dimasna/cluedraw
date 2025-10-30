@@ -164,6 +164,246 @@ export const EASY_WORDS: WordData[] = [
       },
     ],
   },
+  {
+    word: 'HOTDOG',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['HOT', 'DOG'],
+        substitutions: [],
+        description: 'Draw hot and a dog',
+      },
+    ],
+  },
+  {
+    word: 'BASEBALL',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BASE', 'BALL'],
+        substitutions: [],
+        description: 'Draw a base and a ball',
+      },
+    ],
+  },
+  {
+    word: 'PANCAKE',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['PAN', 'CAKE'],
+        substitutions: [],
+        description: 'Draw a pan and a cake',
+      },
+    ],
+  },
+  {
+    word: 'DOORBELL',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['DOOR', 'BELL'],
+        substitutions: [],
+        description: 'Draw a door and a bell',
+      },
+    ],
+  },
+  {
+    word: 'TOOTHBRUSH',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['TOOTH', 'BRUSH'],
+        substitutions: [],
+        description: 'Draw a tooth and a brush',
+      },
+    ],
+  },
+  {
+    word: 'MAILBOX',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['MAIL', 'BOX'],
+        substitutions: [],
+        description: 'Draw mail and a box',
+      },
+    ],
+  },
+  {
+    word: 'SANDBOX',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SAND', 'BOX'],
+        substitutions: [],
+        description: 'Draw sand and a box',
+      },
+    ],
+  },
+  {
+    word: 'POPCORN',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['POP', 'CORN'],
+        substitutions: [],
+        description: 'Draw pop and corn',
+      },
+    ],
+  },
+  {
+    word: 'BEEHIVE',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BEE', 'HIVE'],
+        substitutions: [],
+        description: 'Draw a bee and a hive',
+      },
+    ],
+  },
+  {
+    word: 'ICECREAM',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['ICE', 'CREAM'],
+        substitutions: [],
+        description: 'Draw ice and cream',
+      },
+    ],
+  },
+  {
+    word: 'TEACUP',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['TEA', 'CUP'],
+        substitutions: [],
+        description: 'Draw tea and a cup',
+      },
+    ],
+  },
+  {
+    word: 'BOOKWORM',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BOOK', 'WORM'],
+        substitutions: [],
+        description: 'Draw a book and a worm',
+      },
+    ],
+  },
+  {
+    word: 'CAMPFIRE',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CAMP', 'FIRE'],
+        substitutions: [],
+        description: 'Draw a camp and fire',
+      },
+    ],
+  },
+  {
+    word: 'GOLDFISH',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['GOLD', 'FISH'],
+        substitutions: [],
+        description: 'Draw gold and a fish',
+      },
+    ],
+  },
+  {
+    word: 'LADYBUG',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['LADY', 'BUG'],
+        substitutions: [],
+        description: 'Draw a lady and a bug',
+      },
+    ],
+  },
+  {
+    word: 'BLUEBERRY',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BLUE', 'BERRY'],
+        substitutions: [],
+        description: 'Draw blue and a berry',
+      },
+    ],
+  },
+  {
+    word: 'AIRPLANE',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['AIR', 'PLANE'],
+        substitutions: [],
+        description: 'Draw air and a plane',
+      },
+    ],
+  },
+  {
+    word: 'BIRTHDAY',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BIRTH', 'DAY'],
+        substitutions: [],
+        description: 'Draw birth and day',
+      },
+    ],
+  },
+  {
+    word: 'SUNSHINE',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SUN', 'SHINE'],
+        substitutions: [],
+        description: 'Draw the sun and shine',
+      },
+    ],
+  },
+  {
+    word: 'JELLYFISH',
+    tier: 'easy',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['JELLY', 'FISH'],
+        substitutions: [],
+        description: 'Draw jelly and a fish',
+      },
+    ],
+  },
 ];
 
 /**
@@ -302,6 +542,246 @@ export const MEDIUM_WORDS: WordData[] = [
       },
     ],
   },
+  {
+    word: 'SIDEWALK',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SIDE', 'WALK'],
+        substitutions: [],
+        description: 'Draw side and walk',
+      },
+    ],
+  },
+  {
+    word: 'MOONWALK',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['MOON', 'WALK'],
+        substitutions: [],
+        description: 'Draw the moon and walk',
+      },
+    ],
+  },
+  {
+    word: 'FIREPLACE',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['FIRE', 'PLACE'],
+        substitutions: [],
+        description: 'Draw fire and a place',
+      },
+    ],
+  },
+  {
+    word: 'NOTEBOOK',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['NOTE', 'BOOK'],
+        substitutions: [],
+        description: 'Draw a note and a book',
+      },
+    ],
+  },
+  {
+    word: 'SNOWBALL',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SNOW', 'BALL'],
+        substitutions: [],
+        description: 'Draw snow and a ball',
+      },
+    ],
+  },
+  {
+    word: 'UPSTAIRS',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['UP', 'STAIRS'],
+        substitutions: [],
+        description: 'Draw up and stairs',
+      },
+    ],
+  },
+  {
+    word: 'DOWNHILL',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['DOWN', 'HILL'],
+        substitutions: [],
+        description: 'Draw down and a hill',
+      },
+    ],
+  },
+  {
+    word: 'OVERCOAT',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['OVER', 'COAT'],
+        substitutions: [],
+        description: 'Draw over and a coat',
+      },
+    ],
+  },
+  {
+    word: 'UNDERGROUND',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['UNDER', 'GROUND'],
+        substitutions: [],
+        description: 'Draw under and ground',
+      },
+    ],
+  },
+  {
+    word: 'SUNGLASSES',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SUN', 'GLASSES'],
+        substitutions: [],
+        description: 'Draw the sun and glasses',
+      },
+    ],
+  },
+  {
+    word: 'HORSESHOE',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['HORSE', 'SHOE'],
+        substitutions: [],
+        description: 'Draw a horse and a shoe',
+      },
+    ],
+  },
+  {
+    word: 'DRAGONFLY',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['DRAGON', 'FLY'],
+        substitutions: [],
+        description: 'Draw a dragon and a fly',
+      },
+    ],
+  },
+  {
+    word: 'PINEAPPLE',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['PINE', 'APPLE'],
+        substitutions: [],
+        description: 'Draw a pine and an apple',
+      },
+    ],
+  },
+  {
+    word: 'BLACKBOARD',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['BLACK', 'BOARD'],
+        substitutions: [],
+        description: 'Draw black and a board',
+      },
+    ],
+  },
+  {
+    word: 'CLOCKWORK',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CLOCK', 'WORK'],
+        substitutions: [],
+        description: 'Draw a clock and work',
+      },
+    ],
+  },
+  {
+    word: 'CROSSWORD',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CROSS', 'WORD'],
+        substitutions: [],
+        description: 'Draw a cross and a word',
+      },
+    ],
+  },
+  {
+    word: 'FOOTSTEP',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['FOOT', 'STEP'],
+        substitutions: [],
+        description: 'Draw a foot and a step',
+      },
+    ],
+  },
+  {
+    word: 'HEADPHONE',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['HEAD', 'PHONE'],
+        substitutions: [],
+        description: 'Draw a head and a phone',
+      },
+    ],
+  },
+  {
+    word: 'MOONBEAM',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['MOON', 'BEAM'],
+        substitutions: [],
+        description: 'Draw the moon and a beam',
+      },
+    ],
+  },
+  {
+    word: 'PAINTBRUSH',
+    tier: 'medium',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['PAINT', 'BRUSH'],
+        substitutions: [],
+        description: 'Draw paint and a brush',
+      },
+    ],
+  },
 ];
 
 /**
@@ -425,6 +905,306 @@ export const HARD_WORDS: WordData[] = [
         breakdown: ['STRAW', 'BERRY'],
         substitutions: [],
         description: 'Draw a straw and a berry',
+      },
+    ],
+  },
+  {
+    word: 'ROLLERCOASTER',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['ROLLER', 'COASTER'],
+        substitutions: [],
+        description: 'Draw a roller and a coaster',
+      },
+    ],
+  },
+  {
+    word: 'CANDLESTICK',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CANDLE', 'STICK'],
+        substitutions: [],
+        description: 'Draw a candle and a stick',
+      },
+    ],
+  },
+  {
+    word: 'CHESSBOARD',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CHESS', 'BOARD'],
+        substitutions: [],
+        description: 'Draw chess and a board',
+      },
+    ],
+  },
+  {
+    word: 'CLOCKTOWER',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['CLOCK', 'TOWER'],
+        substitutions: [],
+        description: 'Draw a clock and a tower',
+      },
+    ],
+  },
+  {
+    word: 'COUNTRYSIDE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['COUNTRY', 'SIDE'],
+        substitutions: [],
+        description: 'Draw country and side',
+      },
+    ],
+  },
+  {
+    word: 'DRAGONBOAT',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['DRAGON', 'BOAT'],
+        substitutions: [],
+        description: 'Draw a dragon and a boat',
+      },
+    ],
+  },
+  {
+    word: 'GINGERBREAD',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['GINGER', 'BREAD'],
+        substitutions: [],
+        description: 'Draw ginger and bread',
+      },
+    ],
+  },
+  {
+    word: 'HUMMINGBIRD',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['HUMMING', 'BIRD'],
+        substitutions: [],
+        description: 'Draw humming and a bird',
+      },
+    ],
+  },
+  {
+    word: 'MARKETPLACE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['MARKET', 'PLACE'],
+        substitutions: [],
+        description: 'Draw a market and a place',
+      },
+    ],
+  },
+  {
+    word: 'MASTERPIECE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['MASTER', 'PIECE'],
+        substitutions: [],
+        description: 'Draw a master and a piece',
+      },
+    ],
+  },
+  {
+    word: 'PEPPERMINT',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['PEPPER', 'MINT'],
+        substitutions: [],
+        description: 'Draw pepper and mint',
+      },
+    ],
+  },
+  {
+    word: 'QUICKSAND',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['QUICK', 'SAND'],
+        substitutions: [],
+        description: 'Draw quick and sand',
+      },
+    ],
+  },
+  {
+    word: 'RATTLESNAKE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['RATTLE', 'SNAKE'],
+        substitutions: [],
+        description: 'Draw a rattle and a snake',
+      },
+    ],
+  },
+  {
+    word: 'SCARECROW',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SCARE', 'CROW'],
+        substitutions: [],
+        description: 'Draw scare and a crow',
+      },
+    ],
+  },
+  {
+    word: 'SILVERWARE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SILVER', 'WARE'],
+        substitutions: [],
+        description: 'Draw silver and ware',
+      },
+    ],
+  },
+  {
+    word: 'SNOWFLAKE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SNOW', 'FLAKE'],
+        substitutions: [],
+        description: 'Draw snow and a flake',
+      },
+    ],
+  },
+  {
+    word: 'SPACESHIP',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['SPACE', 'SHIP'],
+        substitutions: [],
+        description: 'Draw space and a ship',
+      },
+    ],
+  },
+  {
+    word: 'TABLESPOON',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['TABLE', 'SPOON'],
+        substitutions: [],
+        description: 'Draw a table and a spoon',
+      },
+    ],
+  },
+  {
+    word: 'TOOTHPASTE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['TOOTH', 'PASTE'],
+        substitutions: [],
+        description: 'Draw a tooth and paste',
+      },
+    ],
+  },
+  {
+    word: 'TURTLENECK',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['TURTLE', 'NECK'],
+        substitutions: [],
+        description: 'Draw a turtle and a neck',
+      },
+    ],
+  },
+  {
+    word: 'WALLPAPER',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['WALL', 'PAPER'],
+        substitutions: [],
+        description: 'Draw a wall and paper',
+      },
+    ],
+  },
+  {
+    word: 'WINDMILL',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['WIND', 'MILL'],
+        substitutions: [],
+        description: 'Draw wind and a mill',
+      },
+    ],
+  },
+  {
+    word: 'WOODPECKER',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['WOOD', 'PECKER'],
+        substitutions: [],
+        description: 'Draw wood and a pecker',
+      },
+    ],
+  },
+  {
+    word: 'WONDERLAND',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['WONDER', 'LAND'],
+        substitutions: [],
+        description: 'Draw wonder and land',
+      },
+    ],
+  },
+  {
+    word: 'YELLOWSTONE',
+    tier: 'hard',
+    hints: [
+      {
+        type: 'primary',
+        breakdown: ['YELLOW', 'STONE'],
+        substitutions: [],
+        description: 'Draw yellow and a stone',
       },
     ],
   },

@@ -7,6 +7,7 @@ import type {
   PlayerProfile,
   Drawing,
   GuessAttempt,
+  WordSubmission,
 } from '../../shared/types/models.js';
 
 /**
@@ -40,6 +41,11 @@ export const RedisKeys = {
   
   // Daily reset
   dailyResetFlag: () => `daily:reset:flag`,
+  
+  // Word submissions
+  wordSubmission: (submissionId: string) => `word:submission:${submissionId}`,
+  wordSubmissionsPending: () => `word:submissions:pending`,
+  wordSubmissionsByUser: (userId: string) => `word:submissions:by:user:${userId}`,
 } as const;
 
 /**
@@ -510,5 +516,156 @@ export class DailyResetStore {
     // Update the reset flag to current date
     const today = new Date().toISOString().split('T')[0];
     await this.setResetDate(today || '');
+  }
+}
+
+/**
+ * Word Submission Operations
+ */
+export class WordSubmissionStore {
+  constructor(private redis: RedisClient) {}
+
+  async get(submissionId: string): Promise<WordSubmission | null> {
+    const data = await this.redis.hGetAll(RedisKeys.wordSubmission(submissionId));
+    if (!data || Object.keys(data).length === 0) {
+      return null;
+    }
+    
+    return {
+      id: data.id || '',
+      word: data.word || '',
+      hints: JSON.parse(data.hints || '[]'),
+      submitterId: data.submitterId || '',
+      submitterUsername: data.submitterUsername || '',
+      status: (data.status || 'pending') as 'pending' | 'approved' | 'rejected',
+      reviewedBy: data.reviewedBy || undefined,
+      reviewedAt: data.reviewedAt || undefined,
+      createdAt: data.createdAt || '',
+    };
+  }
+
+  async set(submission: WordSubmission): Promise<void> {
+    await this.redis.hSet(RedisKeys.wordSubmission(submission.id), {
+      id: submission.id,
+      word: submission.word,
+      hints: JSON.stringify(submission.hints),
+      submitterId: submission.submitterId,
+      submitterUsername: submission.submitterUsername,
+      status: submission.status,
+      reviewedBy: submission.reviewedBy || '',
+      reviewedAt: submission.reviewedAt || '',
+      createdAt: submission.createdAt,
+    });
+    
+    // Add to pending list if status is pending
+    if (submission.status === 'pending') {
+      const pendingKey = RedisKeys.wordSubmissionsPending();
+      const pendingIdsStr = await this.redis.get(pendingKey);
+      const pendingIds: string[] = pendingIdsStr ? JSON.parse(pendingIdsStr) : [];
+      
+      if (!pendingIds.includes(submission.id)) {
+        pendingIds.push(submission.id);
+        await this.redis.set(pendingKey, JSON.stringify(pendingIds));
+      }
+    }
+    
+    // Add to user's submission list
+    const userKey = RedisKeys.wordSubmissionsByUser(submission.submitterId);
+    const userIdsStr = await this.redis.get(userKey);
+    const userIds: string[] = userIdsStr ? JSON.parse(userIdsStr) : [];
+    
+    if (!userIds.includes(submission.id)) {
+      userIds.push(submission.id);
+      await this.redis.set(userKey, JSON.stringify(userIds));
+    }
+  }
+
+  async getPending(): Promise<WordSubmission[]> {
+    const pendingKey = RedisKeys.wordSubmissionsPending();
+    const pendingIdsStr = await this.redis.get(pendingKey);
+    
+    if (!pendingIdsStr) {
+      return [];
+    }
+    
+    const pendingIds: string[] = JSON.parse(pendingIdsStr);
+    const submissions: WordSubmission[] = [];
+    
+    for (const id of pendingIds) {
+      const submission = await this.get(id);
+      if (submission && submission.status === 'pending') {
+        submissions.push(submission);
+      }
+    }
+    
+    // Sort by creation date (oldest first for review queue)
+    submissions.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    
+    return submissions;
+  }
+
+  async removeFromPending(submissionId: string): Promise<void> {
+    const pendingKey = RedisKeys.wordSubmissionsPending();
+    const pendingIdsStr = await this.redis.get(pendingKey);
+    
+    if (!pendingIdsStr) {
+      return;
+    }
+    
+    const pendingIds: string[] = JSON.parse(pendingIdsStr);
+    const updatedIds = pendingIds.filter(id => id !== submissionId);
+    await this.redis.set(pendingKey, JSON.stringify(updatedIds));
+  }
+
+  async approve(submissionId: string, reviewerId: string): Promise<void> {
+    const submission = await this.get(submissionId);
+    if (!submission) {
+      throw new Error(`Submission not found: ${submissionId}`);
+    }
+    
+    submission.status = 'approved';
+    submission.reviewedBy = reviewerId;
+    submission.reviewedAt = new Date().toISOString();
+    
+    await this.set(submission);
+    await this.removeFromPending(submissionId);
+  }
+
+  async reject(submissionId: string, reviewerId: string): Promise<void> {
+    const submission = await this.get(submissionId);
+    if (!submission) {
+      throw new Error(`Submission not found: ${submissionId}`);
+    }
+    
+    submission.status = 'rejected';
+    submission.reviewedBy = reviewerId;
+    submission.reviewedAt = new Date().toISOString();
+    
+    await this.set(submission);
+    await this.removeFromPending(submissionId);
+  }
+
+  async getByUser(userId: string): Promise<WordSubmission[]> {
+    const userKey = RedisKeys.wordSubmissionsByUser(userId);
+    const userIdsStr = await this.redis.get(userKey);
+    
+    if (!userIdsStr) {
+      return [];
+    }
+    
+    const userIds: string[] = JSON.parse(userIdsStr);
+    const submissions: WordSubmission[] = [];
+    
+    for (const id of userIds) {
+      const submission = await this.get(id);
+      if (submission) {
+        submissions.push(submission);
+      }
+    }
+    
+    // Sort by creation date (newest first)
+    submissions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    
+    return submissions;
   }
 }
