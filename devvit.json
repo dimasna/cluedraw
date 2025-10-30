@@ -5,7 +5,12 @@
     "dir": "dist/client",
     "entrypoints": {
       "default": {
-        "entry": "index.html"
+        "entry": "index.html",
+        "height": "tall"
+      },
+      "drawing": {
+        "entry": "drawing.html",
+        "height": "tall"
       }
     }
   },
@@ -19,13 +24,22 @@
   "menu": {
     "items": [
       {
-        "label": "Create Drawing Post",
-        "description": "Create a new Draw & Guess game post",
+        "label": "Create Drawing Challenge",
+        "description": "Share a new ClueDraw puzzle with the community",
         "location": "subreddit",
-        "forUserType": "moderator",
+        "forUserType": "user",
         "endpoint": "/internal/menu/post-create"
       }
     ]
+  },
+  "permissions": {
+    "reddit": {
+      "enable": true,
+      "asUser": [
+        "SUBMIT_POST",
+        "SUBSCRIBE_TO_SUBREDDIT"
+      ]
+    }
   },
   "triggers": {
     "onAppInstall": "/internal/on-app-install"

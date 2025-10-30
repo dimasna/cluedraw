@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LetterSubstitution } from '../../shared/types/models';
+import type { LetterSubstitution, HintSuggestion } from '../../shared/types/models';
 
 interface DrawingCanvasProps {
   width: number;
   height: number;
-  timeLimit: number; // seconds
   wordPart: string;
   substitution?: LetterSubstitution;
+  hints: HintSuggestion[];
+  currentSketchIndex: number;
+  totalSketches: number;
+  initialPaths: Path[];
   onComplete: (svgData: string) => void;
-  onTimeout: () => void;
+  onAddSketch: () => void;
+  onPrevSketch: (currentSvgData: string, paths: Path[]) => void;
+  onNextSketch: (currentSvgData: string, paths: Path[]) => void;
+  onDeleteSketch: () => void;
 }
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
 
-interface Path {
+export interface Path {
   points: Point[];
   tool: 'pen' | 'eraser';
 }
@@ -24,32 +30,29 @@ interface Path {
 export const DrawingCanvas = ({
   width,
   height,
-  timeLimit,
   wordPart,
   substitution,
+  hints,
+  currentSketchIndex,
+  totalSketches,
+  initialPaths,
   onComplete,
-  onTimeout,
+  onAddSketch,
+  onPrevSketch,
+  onNextSketch,
+  onDeleteSketch,
 }: DrawingCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentTool, setCurrentTool] = useState<'pen' | 'eraser'>('pen');
-  const [paths, setPaths] = useState<Path[]>([]);
+  const [paths, setPaths] = useState<Path[]>(initialPaths);
   const [currentPath, setCurrentPath] = useState<Point[]>([]);
-  const [timeRemaining, setTimeRemaining] = useState(timeLimit);
 
-  // Timer countdown
+  // Load initial paths when sketch changes
   useEffect(() => {
-    if (timeRemaining <= 0) {
-      onTimeout();
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setTimeRemaining((prev) => prev - 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [timeRemaining, onTimeout]);
+    setPaths(initialPaths);
+    setCurrentPath([]);
+  }, [currentSketchIndex]);
 
   // Redraw canvas when paths change
   useEffect(() => {
@@ -132,11 +135,13 @@ export const DrawingCanvas = ({
           y: (touch.clientY - rect.top) * scaleY,
         };
       }
+      return { x: 0, y: 0 };
     }
 
+    const mouseEvent = e as React.MouseEvent;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (mouseEvent.clientX - rect.left) * scaleX,
+      y: (mouseEvent.clientY - rect.top) * scaleY,
     };
   };
 
@@ -176,15 +181,6 @@ export const DrawingCanvas = ({
     }
   };
 
-  const clear = () => {
-    setPaths([]);
-    setCurrentPath([]);
-  };
-
-  const undo = () => {
-    setPaths((prev) => prev.slice(0, -1));
-  };
-
   const exportSVG = (): string => {
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
     svg += `<rect width="${width}" height="${height}" fill="white"/>`;
@@ -215,79 +211,134 @@ export const DrawingCanvas = ({
   };
 
   return (
-    <div className="flex flex-col gap-4 max-w-full">
-      {/* Instructions */}
-      <div className="text-center px-2">
-        <h3 className="text-lg font-bold">Draw: {wordPart}</h3>
-        {substitution && (
-          <p className="text-sm text-gray-600 mt-1">{substitution.display}</p>
-        )}
-        <p className="text-sm text-gray-500 mt-2">
-          Time remaining: {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, '0')}
-        </p>
+    <div className="flex flex-col h-screen max-h-screen overflow-hidden bg-gradient-to-b from-[#FFF8F0] to-white">
+      {/* Horizontal scrollable hints at the top */}
+      <div className="flex-shrink-0 px-4 py-2 bg-white border-b border-[#EDEFF1] shadow-sm">
+        <div className="flex gap-2 overflow-x-auto pb-2" style={{ scrollbarWidth: 'thin' }}>
+          {hints.map((hint, index) => (
+            <div
+              key={index}
+              className="flex-shrink-0 px-3 py-2 bg-white border-2 border-[#EDEFF1] rounded-xl shadow-md hover:border-[#FF4500] transition-colors"
+            >
+              <div className="text-xs font-bold text-[#FF4500] mb-1">
+                {hint.type === 'primary' ? '⭐ Primary' : '💡 Alternative'}
+              </div>
+              <div className="flex gap-1 text-sm font-semibold whitespace-nowrap text-gray-900">
+                {hint.breakdown.map((part, partIndex) => (
+                  <span key={partIndex}>
+                    {part}
+                    {partIndex < hint.breakdown.length - 1 && <span className="text-[#FF4500]"> + </span>}
+                  </span>
+                ))}
+              </div>
+              {hint.substitutions.length > 0 && (
+                <div className="text-xs text-gray-600 mt-1">
+                  {hint.substitutions.map((sub, subIndex) => (
+                    <span key={subIndex}>
+                      {sub.display}
+                      {subIndex < hint.substitutions.length - 1 && ', '}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Canvas Container - Responsive */}
-      <div className="border-2 border-gray-300 rounded-lg overflow-hidden mx-auto w-full max-w-md" style={{ touchAction: 'none' }}>
-        <canvas
-          ref={canvasRef}
-          width={width}
-          height={height}
-          className="touch-none cursor-crosshair w-full h-auto block"
-          style={{ touchAction: 'none', maxWidth: '100%', height: 'auto' }}
-          onMouseDown={handleStart}
-          onMouseMove={handleMove}
-          onMouseUp={handleEnd}
-          onMouseLeave={handleEnd}
-          onTouchStart={handleStart}
-          onTouchMove={handleMove}
-          onTouchEnd={handleEnd}
-          onTouchCancel={handleEnd}
-        />
+      {/* Canvas Container with overlays */}
+      <div className="flex-1 flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="relative w-full max-w-md aspect-square">
+          {/* Canvas */}
+          <div className="absolute inset-0 border-4 border-[#FF4500] rounded-xl overflow-hidden bg-white shadow-lg" style={{ touchAction: 'none' }}>
+            <canvas
+              ref={canvasRef}
+              width={width}
+              height={height}
+              className="touch-none cursor-crosshair w-full h-full block"
+              style={{ touchAction: 'none' }}
+              onMouseDown={handleStart}
+              onMouseMove={handleMove}
+              onMouseUp={handleEnd}
+              onMouseLeave={handleEnd}
+              onTouchStart={handleStart}
+              onTouchMove={handleMove}
+              onTouchEnd={handleEnd}
+              onTouchCancel={handleEnd}
+            />
+          </div>
+
+          {/* Tool buttons overlay - Top Left */}
+          <div className="absolute top-2 left-2 flex gap-2 pointer-events-auto z-10">
+            <button
+              className={`w-12 h-12 rounded-xl shadow-lg flex items-center justify-center text-xl transition-all ${
+                currentTool === 'pen'
+                  ? 'bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white scale-110'
+                  : 'bg-white text-gray-700 border-2 border-gray-300 hover:border-[#FF4500]'
+              }`}
+              onClick={() => setCurrentTool('pen')}
+            >
+              ✏️
+            </button>
+            <button
+              className={`w-12 h-12 rounded-xl shadow-lg flex items-center justify-center text-xl transition-all ${
+                currentTool === 'eraser'
+                  ? 'bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white scale-110'
+                  : 'bg-white text-gray-700 border-2 border-gray-300 hover:border-[#FF4500]'
+              }`}
+              onClick={() => setCurrentTool('eraser')}
+            >
+              🧹
+            </button>
+          </div>
+
+          {/* Sketch navigation - Above canvas */}
+          <div className="absolute -top-12 left-0 right-0 flex items-center justify-between px-2">
+            <button
+              className="w-10 h-10 rounded-xl bg-white border-2 border-gray-300 shadow-md flex items-center justify-center text-xl disabled:opacity-50 disabled:cursor-not-allowed hover:border-[#FF4500] hover:scale-110 transition-all"
+              onClick={() => onPrevSketch(exportSVG(), paths)}
+              disabled={currentSketchIndex === 0}
+            >
+              ←
+            </button>
+            <div className="text-sm font-bold text-gray-900 bg-white px-3 py-1 rounded-full shadow-md border-2 border-[#EDEFF1]">
+              Sketch {currentSketchIndex + 1} of {totalSketches}
+            </div>
+            <button
+              className="w-10 h-10 rounded-xl bg-white border-2 border-gray-300 shadow-md flex items-center justify-center text-xl disabled:opacity-50 disabled:cursor-not-allowed hover:border-[#FF4500] hover:scale-110 transition-all"
+              onClick={() => onNextSketch(exportSVG(), paths)}
+              disabled={currentSketchIndex === totalSketches - 1}
+            >
+              →
+            </button>
+          </div>
+
+          {/* Delete sketch button - Below canvas on right */}
+          <div className="absolute -bottom-12 right-0">
+            <button
+              className="px-4 py-2 bg-gradient-to-br from-red-500 to-red-600 text-white rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-transform text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={onDeleteSketch}
+              disabled={totalSketches <= 1}
+            >
+              🗑️ Delete
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Tools - Touch-friendly buttons */}
-      <div className="flex gap-2 justify-center flex-wrap px-2">
+      {/* Bottom action buttons */}
+      <div className="flex-shrink-0 px-4 py-3 bg-white border-t border-[#EDEFF1] flex gap-3">
         <button
-          className={`px-6 py-3 rounded-lg text-base font-medium min-w-[100px] ${
-            currentTool === 'pen'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-200 text-gray-700'
-          }`}
-          onClick={() => setCurrentTool('pen')}
+          className="px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl font-semibold text-base shadow-lg disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 active:scale-95 transition-transform"
+          onClick={onAddSketch}
+          disabled={totalSketches >= 4}
         >
-          ✏️ Pen
+          ➕ Add Sketch
         </button>
         <button
-          className={`px-6 py-3 rounded-lg text-base font-medium min-w-[100px] ${
-            currentTool === 'eraser'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-200 text-gray-700'
-          }`}
-          onClick={() => setCurrentTool('eraser')}
-        >
-          🧹 Eraser
-        </button>
-      </div>
-
-      {/* Actions - Touch-friendly buttons */}
-      <div className="flex gap-2 justify-center flex-wrap px-2">
-        <button
-          className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-base font-medium min-w-[90px]"
-          onClick={undo}
-          disabled={paths.length === 0}
-        >
-          Undo
-        </button>
-        <button
-          className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 text-base font-medium min-w-[90px]"
-          onClick={clear}
-        >
-          Clear
-        </button>
-        <button
-          className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 text-base font-medium min-w-[90px]"
+          className="flex-1 px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl font-semibold text-base shadow-lg disabled:opacity-50 disabled:cursor-not-allowed hover:scale-105 active:scale-95 transition-transform"
           onClick={handleComplete}
+          disabled={paths.length === 0}
         >
           Done
         </button>

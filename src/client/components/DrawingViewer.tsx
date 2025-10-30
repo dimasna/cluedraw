@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import type { Drawing } from '../../shared/types/models';
 import type { AttemptsResponse, GuessResponse } from '../../shared/types/api';
 import { GuessInput } from './GuessInput';
-import { LoadingSpinner } from './LoadingSpinner';
-import { ErrorMessage } from './ErrorMessage';
 import { useNotifications } from '../hooks/useNotifications';
 
 interface DrawingViewerProps {
@@ -12,10 +10,9 @@ interface DrawingViewerProps {
   onBack: () => void;
 }
 
-export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onComplete, onBack }) => {
+export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onBack }) => {
   const [drawing, setDrawing] = useState<Drawing | null>(null);
   const [attempts, setAttempts] = useState<AttemptsResponse | null>(null);
-  const [currentSketchIndex, setCurrentSketchIndex] = useState(0);
   const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +20,10 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
   const [answer, setAnswer] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [submittingGuess, setSubmittingGuess] = useState(false);
-  
+  const [creatorUsername, setCreatorUsername] = useState<string>('');
+  const [currentUsername, setCurrentUsername] = useState<string>('');
+  const [alreadyGuessed, setAlreadyGuessed] = useState(false);
+
   const { showXPGain, showSuccess } = useNotifications();
 
   useEffect(() => {
@@ -73,11 +73,30 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
       const attemptsData: AttemptsResponse = await attemptsResponse.json();
       setAttempts(attemptsData);
 
+      // Check if user has already guessed correctly
+      if (attemptsData.hasGuessedCorrectly) {
+        setAlreadyGuessed(true);
+      }
+
+      // Fetch player profile for username
+      try {
+        const profileResponse = await fetch('/api/player/profile');
+        if (profileResponse.ok) {
+          const profileData = await profileResponse.json();
+          setCurrentUsername(profileData.username || '');
+        }
+      } catch (profileErr) {
+        console.log('Could not load player profile:', profileErr);
+      }
+
+      // Set creator username from drawing data
+      setCreatorUsername(drawingData.creatorUsername || drawingData.creatorId);
+
       setLoading(false);
       setRetryCount(0); // Reset retry count on success
     } catch (err) {
       console.error('Error loading drawing:', err);
-      
+
       if (err instanceof Error) {
         if (err.name === 'AbortError') {
           setError('Request timed out. Please check your connection and try again.');
@@ -87,7 +106,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
       } else {
         setError('Failed to load drawing. Please try again.');
       }
-      
+
       setLoading(false);
     }
   };
@@ -128,34 +147,33 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
       const result: GuessResponse = await response.json();
 
       setFeedback(result.correct ? 'correct' : 'incorrect');
-      
+
       if (result.correct) {
         setXpAwarded(result.xpAwarded);
         setAnswer(result.answer || null);
-        
+        setAlreadyGuessed(true); // Mark as already guessed
+
         // Show XP notification
         if (result.xpAwarded) {
           showXPGain(result.xpAwarded);
         }
         showSuccess('Correct!', `You guessed the word!`);
-        
-        // Call onComplete after a delay to show the answer
-        setTimeout(() => {
-          onComplete();
-        }, 3000);
+
+        // Don't auto-close, let user see the answer
       }
 
       // Update attempts
       const updatedAttempts: AttemptsResponse = {
-        dailyAttempts: 3 - result.attemptsRemaining,
+        dailyAttempts: 0, // No daily limit
         totalAttempts: (attempts.totalAttempts || 0) + 1,
-        isLocked: result.isLocked,
+        isLocked: false, // Never locked
+        hasGuessedCorrectly: result.correct || (attempts.hasGuessedCorrectly ?? false),
       };
-      
+
       if (attempts.resetTime) {
         updatedAttempts.resetTime = attempts.resetTime;
       }
-      
+
       setAttempts(updatedAttempts);
 
       // Clear feedback after 3 seconds
@@ -164,7 +182,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
       }, 3000);
     } catch (err) {
       console.error('Error submitting guess:', err);
-      
+
       if (err instanceof Error) {
         if (err.name === 'AbortError') {
           setError('Request timed out. Please try again.');
@@ -174,7 +192,7 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
       } else {
         setError('Failed to submit guess. Please try again.');
       }
-      
+
       // Clear error after 5 seconds
       setTimeout(() => {
         setError(null);
@@ -184,170 +202,197 @@ export const DrawingViewer: React.FC<DrawingViewerProps> = ({ drawingId, onCompl
     }
   };
 
-  const nextSketch = () => {
-    if (drawing && currentSketchIndex < drawing.sketches.length - 1) {
-      setCurrentSketchIndex(currentSketchIndex + 1);
-    }
-  };
-
-  const previousSketch = () => {
-    if (currentSketchIndex > 0) {
-      setCurrentSketchIndex(currentSketchIndex - 1);
-    }
-  };
-
-  const formatResetTime = (resetTime?: string): string => {
-    if (!resetTime) return '';
-    
-    const reset = new Date(resetTime);
-    const now = new Date();
-    const diff = reset.getTime() - now.getTime();
-    
-    const hours = Math.floor(diff / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    
-    return `${hours}h ${minutes}m`;
-  };
+  // Removed formatResetTime - no longer needed with unlimited attempts
 
   if (loading) {
     return (
-      <div className="drawing-viewer">
-        <LoadingSpinner message="Loading drawing..." size="large" />
-      </div>
+      <>
+        <style>{`
+          .pattern-bg {
+            background-color: #DAE0E6;
+            background-image:
+              repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+              repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+            background-size: 100px 100px;
+          }
+        `}</style>
+        <div className="flex flex-col justify-center items-center min-h-screen gap-4 p-4 pattern-bg">
+          <div className="text-6xl animate-bounce">🎨</div>
+          <div className="text-xl text-gray-600">Loading drawing...</div>
+        </div>
+      </>
     );
   }
 
   if (error && !drawing) {
-    const errorProps: {
-      message: string;
-      onRetry?: () => void;
-      onDismiss?: () => void;
-    } = {
-      message: error,
-      onDismiss: onBack,
-    };
-    
-    if (retryCount < 3) {
-      errorProps.onRetry = handleRetry;
-    }
-    
     return (
-      <div className="drawing-viewer">
-        <button onClick={onBack} className="back-button mb-4">← Back</button>
-        <ErrorMessage {...errorProps} />
-        {retryCount >= 3 && (
-          <p className="text-center text-sm text-gray-600 mt-4">
-            Maximum retry attempts reached. Please try again later.
-          </p>
-        )}
-      </div>
+      <>
+        <style>{`
+          .pattern-bg {
+            background-color: #DAE0E6;
+            background-image:
+              repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+              repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+            background-size: 100px 100px;
+          }
+        `}</style>
+        <div className="flex flex-col justify-center items-center min-h-screen gap-4 p-4 pattern-bg">
+          <div className="text-6xl">😵</div>
+          <div className="text-xl text-red-600">Oops! {error}</div>
+          <div className="flex gap-2">
+            {retryCount < 3 && (
+              <button
+                onClick={handleRetry}
+                className="bg-[#FF4500] text-white px-4 py-2 rounded-full hover:bg-[#CC3700] transition-colors"
+              >
+                Try Again
+              </button>
+            )}
+            <button
+              onClick={onBack}
+              className="bg-gray-200 text-gray-700 px-4 py-2 rounded-full hover:bg-gray-300 transition-colors"
+            >
+              Go Back
+            </button>
+          </div>
+          {retryCount >= 3 && (
+            <p className="text-sm text-gray-600 text-center">
+              Maximum retry attempts reached. Please try again later.
+            </p>
+          )}
+        </div>
+      </>
     );
   }
 
   if (!drawing || !attempts) {
     return (
-      <div className="drawing-viewer">
-        <button onClick={onBack} className="back-button mb-4">← Back</button>
-        <ErrorMessage 
-          message="Drawing not found" 
-          onDismiss={onBack}
-        />
-      </div>
+      <>
+        <style>{`
+          .pattern-bg {
+            background-color: #DAE0E6;
+            background-image:
+              repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+              repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+            background-size: 100px 100px;
+          }
+        `}</style>
+        <div className="flex flex-col justify-center items-center min-h-screen gap-4 p-4 pattern-bg">
+          <div className="text-6xl">🔍</div>
+          <div className="text-xl text-gray-600">Drawing not found</div>
+          <button
+            onClick={onBack}
+            className="bg-[#FF4500] text-white px-4 py-2 rounded-full hover:bg-[#CC3700] transition-colors"
+          >
+            Go Back
+          </button>
+        </div>
+      </>
     );
   }
 
-  const currentSketch = drawing.sketches[currentSketchIndex];
-
   return (
-    <div className="drawing-viewer">
-      <div className="drawing-header">
-        <button onClick={onBack} className="back-button">← Back</button>
-        <h2>🎨 Draw & Guess</h2>
-        <div className="tier-badge">{drawing.tier.toUpperCase()}</div>
-      </div>
+    <div className="h-[100dvh] min-h-[100dvh] w-full flex flex-col bg-gradient-to-br from-orange-50 to-white">
+      {/* Main Content - No Scroll, Fit to Screen */}
+      <div className="flex-1 flex flex-col p-3 overflow-y-auto">
+        <div className="flex-1 flex flex-col max-w-2xl mx-auto w-full">
+          {/* Main Menu Button */}
+          <div className="flex justify-start items-center mb-3">
+            <button
+              onClick={onBack}
+              className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200"
+            >
+              ← Main Menu
+            </button>
+          </div>
 
-      {answer && (
-        <div className="answer-reveal">
-          <h3>✅ The answer was: {answer}</h3>
-          {xpAwarded !== null && (
-            <p className="xp-award">+{xpAwarded} XP earned!</p>
+          {/* Answer Reveal */}
+          {answer && (
+            <div className="bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl p-3 mb-3 text-center shadow-lg">
+              <h3 className="text-base font-bold">✅ {answer}</h3>
+              {xpAwarded !== null && (
+                <p className="text-sm font-semibold">+{xpAwarded} XP earned!</p>
+              )}
+            </div>
+          )}
+
+          {/* Sketches Grid - Compact 2x2 */}
+          <div className="flex-1 bg-white/90 backdrop-blur-sm rounded-lg shadow-md p-2 mb-2 flex flex-col min-h-0">
+            <div className="grid grid-cols-2 gap-1.5 flex-1">
+              {drawing.sketches.map((sketch, index) => (
+                <div
+                  key={index}
+                  className="bg-white border border-gray-200 rounded-md p-1 flex flex-col min-h-0"
+                >
+                  {/* Letter Clue at Top Center */}
+                  {sketch.substitution ? (
+                    <div className="text-center bg-yellow-50 border border-yellow-200 rounded px-1 py-0.5 mb-0.5">
+                      <span className="text-[10px] font-bold text-yellow-800">
+                        💡 {sketch.substitution.display}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-[10px] font-semibold text-gray-600 text-center mb-0.5">
+                      #{index + 1}
+                    </div>
+                  )}
+                  <div className="flex-1 flex items-center justify-center overflow-hidden min-h-0">
+                    <div
+                      className="sketch-svg w-full h-full flex items-center justify-center"
+                      dangerouslySetInnerHTML={{ __html: sketch.svgData || '' }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            {/* Creator Name at Bottom Center */}
+            <div className="text-center mt-1.5 pt-1 border-t border-gray-200">
+              <span className="text-[10px] text-gray-600">
+                Created by <span className="font-semibold text-[#FF4500]">{creatorUsername || 'Loading...'}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Error/Status Messages - Compact */}
+          {error && drawing && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-1.5 mb-2">
+              <p className="text-xs text-red-700 text-center">{error}</p>
+            </div>
+          )}
+
+          {submittingGuess && (
+            <div className="text-center mb-2">
+              <span className="text-xs text-gray-600">Submitting...</span>
+            </div>
+          )}
+
+          {/* Removed locked state - unlimited attempts now */}
+
+          {/* Guess Input or Creator Message */}
+          {!answer && (
+            <div className="bg-white rounded-lg shadow-md p-2 relative z-10">
+              {drawing.creatorId === currentUsername ? (
+                <div className="text-center py-3">
+                  <p className="text-sm font-semibold text-gray-700 mb-1">🎨 You created this drawing!</p>
+                  <p className="text-xs text-gray-500">Wait for others to guess your masterpiece</p>
+                </div>
+              ) : alreadyGuessed ? (
+                <div className="text-center py-3">
+                  <p className="text-sm font-semibold text-green-700 mb-1">✓ You already guessed this correctly!</p>
+                  <p className="text-xs text-gray-600">Check out other drawings to earn more XP</p>
+                </div>
+              ) : (
+                <GuessInput
+                  onSubmit={handleGuess}
+                  disabled={submittingGuess || alreadyGuessed}
+                  attemptsRemaining={0} // Unlimited attempts
+                  feedback={feedback}
+                />
+              )}
+            </div>
           )}
         </div>
-      )}
-
-      <div className="sketch-container">
-        <div className="sketch-header">
-          <span className="sketch-counter">
-            Sketch {currentSketchIndex + 1} of {drawing.sketches.length}
-          </span>
-        </div>
-
-        <div className="sketch-display">
-          <div
-            className="sketch-svg"
-            dangerouslySetInnerHTML={{ __html: currentSketch?.svgData || '' }}
-          />
-        </div>
-
-        {currentSketch?.substitution && (
-          <div className="substitution-clue">
-            <span className="clue-label">Letter Clue:</span>
-            <span className="clue-value">{currentSketch.substitution.display}</span>
-          </div>
-        )}
-
-        <div className="sketch-navigation">
-          <button
-            onClick={previousSketch}
-            disabled={currentSketchIndex === 0}
-            className="nav-button"
-          >
-            ← Previous
-          </button>
-          <button
-            onClick={nextSketch}
-            disabled={currentSketchIndex === drawing.sketches.length - 1}
-            className="nav-button"
-          >
-            Next →
-          </button>
-        </div>
       </div>
-
-      <div className="attempts-display">
-        <div className="attempt-counter">
-          <span>Today: {attempts.dailyAttempts}/3</span>
-          <span>Total: {attempts.totalAttempts}</span>
-        </div>
-        
-        {attempts.isLocked && attempts.resetTime && (
-          <div className="lock-status">
-            <span className="lock-icon">🔒</span>
-            <span>Resets in {formatResetTime(attempts.resetTime)}</span>
-          </div>
-        )}
-      </div>
-
-      {error && drawing && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-          <p className="text-sm text-red-700 text-center">{error}</p>
-        </div>
-      )}
-
-      {submittingGuess && (
-        <div className="mb-4">
-          <LoadingSpinner message="Submitting guess..." size="small" />
-        </div>
-      )}
-
-      {!answer && (
-        <GuessInput
-          onSubmit={handleGuess}
-          disabled={attempts.isLocked || submittingGuess}
-          attemptsRemaining={Math.max(0, 3 - attempts.dailyAttempts)}
-          feedback={feedback}
-        />
-      )}
     </div>
   );
 };

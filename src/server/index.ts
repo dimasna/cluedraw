@@ -1,11 +1,33 @@
+/**
+ * ClueDraw - Server
+ * 
+ * A Reddit Devvit app where players create drawings and guess each other's words.
+ * 
+ * Architecture:
+ * - Express server handling API endpoints
+ * - Redis for data persistence (player profiles, drawings, attempts)
+ * - Reddit API integration for posts and user authentication
+ * - Daily reset system for attempt limits
+ * - XP and leveling system with tier unlocks
+ * - Achievement tracking
+ * 
+ * Key Features:
+ * - Multi-sketch drawing system (1-4 sketches per drawing)
+ * - Three difficulty tiers (Easy, Medium, Hard)
+ * - Daily attempt limits (3 per drawing)
+ * - XP rewards based on tier and attempt number
+ * - Streak system with bonus rewards
+ * - Leaderboard ranking by level and XP
+ */
+
 import express from 'express';
 import { InitResponse, IncrementResponse, DecrementResponse } from '../shared/types/api';
 import { redis, reddit, createServer, context, getServerPort } from '@devvit/web/server';
 import { createPost } from './core/post';
 import { initializeWordPools, getRandomWord } from './core/words';
-import { getAllAchievements } from './core/achievements';
+import { getAllAchievements, getAchievementById } from './core/achievements';
 import type { HintSuggestion, PlayerProfile, DrawingSubmission, Drawing, Achievement } from '../shared/types/models';
-import { PlayerProfileStore, LeaderboardStore, DrawingStore, DailyResetStore, GuessAttemptStore, AchievementStore } from './core/redis';
+import { PlayerProfileStore, LeaderboardStore, DrawingStore, GuessAttemptStore, AchievementStore } from './core/redis';
 
 const app = express();
 
@@ -16,37 +38,114 @@ app.use(express.urlencoded({ extended: true }));
 // Middleware for plain text body parsing
 app.use(express.text());
 
-/**
- * Daily Reset Middleware
- * Checks if a date change has occurred and triggers reset if needed
- * This runs on every API call to ensure timely resets
- */
-app.use(async (_req, _res, next) => {
-  try {
-    const resetStore = new DailyResetStore(redis as any);
-    const shouldReset = await resetStore.shouldReset();
-    
-    if (shouldReset) {
-      console.log('Daily reset triggered - date change detected');
-      await resetStore.resetAllDailyAttempts();
-      console.log('Daily reset completed');
-    }
-    
-    next();
-  } catch (error) {
-    console.error('Error in daily reset middleware:', error);
-    // Don't block the request if reset fails
-    next();
-  }
-});
+// No daily reset middleware needed - attempt limits removed
 
 const router = express.Router();
+
+/**
+ * Helper function to update daily login tracking
+ * Called when user performs an activity (guess or create drawing)
+ */
+async function updateDailyLogin(
+  userId: string,
+  playerStore: PlayerProfileStore,
+  leaderboardStore: LeaderboardStore
+): Promise<void> {
+  const profile = await playerStore.get(userId);
+  if (!profile) return;
+  
+  const today = new Date().toISOString().split('T')[0];
+  const lastLoginDay = profile.lastLoginDate.split('T')[0];
+  
+  // Only update if it's a new day
+  if (today !== lastLoginDay) {
+    // Calculate days since last login
+    const lastLogin = new Date(lastLoginDay || '');
+    const todayDate = new Date(today || '');
+    const daysDiff = Math.floor((todayDate.getTime() - lastLogin.getTime()) / (1000 * 60 * 60 * 24));
+    
+    // Award daily login bonus (5 XP)
+    profile.totalXP += 5;
+    profile.currentXP += 5;
+    
+    console.log(`🎁 Daily login bonus awarded to ${userId}: +5 XP`);
+    
+    // Check for level up
+    const xpPerLevel = 50;
+    while (profile.currentXP >= xpPerLevel) {
+      profile.level += 1;
+      profile.currentXP -= xpPerLevel;
+      
+      console.log(`⬆️ Level up! ${userId} reached level ${profile.level}`);
+      
+      // Update tier based on level
+      if (profile.level >= 26) {
+        profile.tier = 3;
+      } else if (profile.level >= 11) {
+        profile.tier = 2;
+      }
+    }
+    
+    // Handle streak logic
+    if (daysDiff === 1) {
+      // Consecutive day - increment streak
+      profile.streak += 1;
+      
+      // Track highest streak for achievements
+      const achievementStore = new AchievementStore(redis as any);
+      const highestStreak = await achievementStore.getProgress(userId, 'streak_highest');
+      if (profile.streak > highestStreak) {
+        await achievementStore.setProgress(userId, 'streak_highest', profile.streak);
+        
+        // Update progress for all streak achievements
+        await achievementStore.setProgress(userId, 'streak_3', profile.streak);
+        await achievementStore.setProgress(userId, 'streak_7', profile.streak);
+        await achievementStore.setProgress(userId, 'streak_14', profile.streak);
+      }
+      
+      // Check for 7-day streak completion
+      if (profile.streak === 7) {
+        profile.totalXP += 140;
+        profile.currentXP += 140;
+        
+        console.log(`🔥 7-day streak completed by ${userId}! Bonus: +140 XP`);
+        
+        // Check for level up again after streak bonus
+        while (profile.currentXP >= xpPerLevel) {
+          profile.level += 1;
+          profile.currentXP -= xpPerLevel;
+          
+          console.log(`⬆️ Level up! ${userId} reached level ${profile.level}`);
+          
+          if (profile.level >= 26) {
+            profile.tier = 3;
+          } else if (profile.level >= 11) {
+            profile.tier = 2;
+          }
+        }
+        
+        // Reset streak to 0 after completion
+        profile.streak = 0;
+      }
+    } else {
+      // Missed a day - reset streak to 1
+      profile.streak = 1;
+    }
+    
+    // Update last login date
+    profile.lastLoginDate = new Date().toISOString();
+    
+    // Save updated profile
+    await playerStore.set(profile);
+    await leaderboardStore.updatePlayer(userId, profile.level, profile.totalXP);
+  }
+}
 
 router.get<{ postId: string }, InitResponse | { status: string; message: string }>(
   '/api/init',
   async (_req, res): Promise<void> => {
     const { postId } = context;
-
+    
     if (!postId) {
       console.error('API Init Error: postId not found in devvit context');
       res.status(400).json({
@@ -159,33 +258,86 @@ router.post<{ postId: string }, DecrementResponse | { status: string; message: s
 
 router.post('/internal/on-app-install', async (_req, res): Promise<void> => {
   try {
+    const username = await reddit.getCurrentUsername();
     const post = await createPost();
+
+    console.log(`Welcome post created in subreddit ${context.subredditName} with id ${post.id} by ${username}`);
 
     res.json({
       status: 'success',
-      message: `Post created in subreddit ${context.subredditName} with id ${post.id}`,
+      message: `Welcome post created in subreddit ${context.subredditName} with id ${post.id}`,
     });
   } catch (error) {
-    console.error(`Error creating post: ${error}`);
+    console.error(`Error creating welcome post: ${error}`);
     res.status(400).json({
       status: 'error',
-      message: 'Failed to create post',
+      message: 'Failed to create welcome post',
     });
   }
 });
 
 router.post('/internal/menu/post-create', async (_req, res): Promise<void> => {
   try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in to create a drawing!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
     const post = await createPost();
 
+    console.log(`Drawing post created by ${username} with id ${post.id}`);
+
     res.json({
+      showToast: {
+        text: 'Drawing post created! 🎉',
+        appearance: 'success',
+      },
       navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
     });
   } catch (error) {
-    console.error(`Error creating post: ${error}`);
-    res.status(400).json({
-      status: 'error',
-      message: 'Failed to create post',
+    console.error(`Error creating drawing post: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to create post. Please try again!',
+        appearance: 'error',
+      },
+    });
+  }
+});
+
+router.post('/internal/menu/open-drawing-session', async (_req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    
+    if (!username) {
+      res.json({
+        showToast: {
+          text: 'You must be logged in to create a drawing!',
+          appearance: 'error',
+        },
+      });
+      return;
+    }
+
+    res.json({
+      openWebView: {
+        entrypoint: 'drawing',
+      },
+    });
+  } catch (error) {
+    console.error(`Error opening drawing session: ${error}`);
+    res.json({
+      showToast: {
+        text: 'Failed to open drawing session!',
+        appearance: 'error',
+      },
     });
   }
 });
@@ -294,6 +446,8 @@ router.get<unknown, PlayerProfile | { status: string; message: string }>(
         await playerStore.set(profile);
         await leaderboardStore.updatePlayer(userId, profile.level, profile.totalXP);
         
+        console.log(`🎉 New player initialized: ${username} (${userId})`);
+        
         res.json(profile);
         return;
       }
@@ -312,11 +466,15 @@ router.get<unknown, PlayerProfile | { status: string; message: string }>(
         profile.totalXP += 5;
         profile.currentXP += 5;
         
+        console.log(`🎁 Daily login bonus awarded to ${username}: +5 XP`);
+        
         // Check for level up
         const xpPerLevel = 50;
         while (profile.currentXP >= xpPerLevel) {
           profile.level += 1;
           profile.currentXP -= xpPerLevel;
+          
+          console.log(`⬆️ Level up! ${username} reached level ${profile.level}`);
           
           // Update tier based on level
           if (profile.level >= 26) {
@@ -348,10 +506,14 @@ router.get<unknown, PlayerProfile | { status: string; message: string }>(
             profile.totalXP += 140;
             profile.currentXP += 140;
             
+            console.log(`🔥 7-day streak completed by ${username}! Bonus: +140 XP`);
+            
             // Check for level up again after streak bonus
             while (profile.currentXP >= xpPerLevel) {
               profile.level += 1;
               profile.currentXP -= xpPerLevel;
+              
+              console.log(`⬆️ Level up! ${username} reached level ${profile.level}`);
               
               if (profile.level >= 26) {
                 profile.tier = 3;
@@ -382,6 +544,37 @@ router.get<unknown, PlayerProfile | { status: string; message: string }>(
       res.status(500).json({
         status: 'error',
         message: 'Failed to fetch player profile',
+      });
+    }
+  }
+);
+
+// Get player's drawings
+router.get<unknown, Drawing[] | { status: string; message: string }>(
+  '/api/player/my-drawings',
+  async (_req, res): Promise<void> => {
+    try {
+      const username = await reddit.getCurrentUsername();
+      if (!username) {
+        res.status(401).json({
+          status: 'error',
+          message: 'User not authenticated',
+        });
+        return;
+      }
+
+      const userId = username;
+      const drawingStore = new DrawingStore(redis as any);
+      
+      // Get all drawings by this user
+      const drawings = await drawingStore.getByCreator(userId);
+      
+      res.json(drawings);
+    } catch (error) {
+      console.error(`Error fetching user drawings: ${error}`);
+      res.status(500).json({
+        status: 'error',
+        message: 'Failed to fetch drawings',
       });
     }
   }
@@ -562,7 +755,7 @@ router.get<
 // Attempt tracking endpoint
 router.get<
   { id: string },
-  { dailyAttempts: number; totalAttempts: number; isLocked: boolean; resetTime?: string } | { status: string; message: string }
+  { dailyAttempts: number; totalAttempts: number; isLocked: boolean; resetTime?: string; hasGuessedCorrectly?: boolean } | { status: string; message: string }
 >('/api/drawing/:id/attempts', async (req, res): Promise<void> => {
   try {
     const username = await reddit.getCurrentUsername();
@@ -600,32 +793,15 @@ router.get<
       };
     }
     
-    // Check if daily reset is needed for this specific attempt
-    const today = new Date().toISOString().split('T')[0];
-    const lastAttemptDay = attempt.lastAttemptDate.split('T')[0];
+    // Check if user has already guessed correctly
+    const hasGuessedCorrectly = attempt.hasGuessedCorrectly || false;
     
-    if (today !== lastAttemptDay && attempt.dailyAttempts > 0) {
-      // Reset daily attempts (preserve lifetime attempts)
-      attempt.dailyAttempts = 0;
-      attempt.isLocked = false;
-      await attemptStore.set(attempt);
-    }
-    
-    // Calculate reset time (midnight UTC)
-    const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    tomorrow.setUTCHours(0, 0, 0, 0);
-    
-    const response: { dailyAttempts: number; totalAttempts: number; isLocked: boolean; resetTime?: string } = {
-      dailyAttempts: attempt.dailyAttempts,
+    const response: { dailyAttempts: number; totalAttempts: number; isLocked: boolean; resetTime?: string; hasGuessedCorrectly?: boolean } = {
+      dailyAttempts: 0, // No daily limit
       totalAttempts: attempt.totalAttempts,
-      isLocked: attempt.isLocked,
+      isLocked: false, // Never locked
+      hasGuessedCorrectly,
     };
-    
-    if (attempt.isLocked) {
-      response.resetTime = tomorrow.toISOString();
-    }
     
     res.json(response);
   } catch (error) {
@@ -702,21 +878,11 @@ router.post<
       };
     }
     
-    // Check if daily reset is needed for this specific attempt
-    const today = new Date().toISOString().split('T')[0];
-    const lastAttemptDay = attempt.lastAttemptDate.split('T')[0];
-    
-    if (today !== lastAttemptDay && attempt.dailyAttempts > 0) {
-      // Reset daily attempts (preserve lifetime attempts)
-      attempt.dailyAttempts = 0;
-      attempt.isLocked = false;
-    }
-    
-    // Check if locked
-    if (attempt.isLocked) {
-      res.status(429).json({
+    // Check if user already guessed correctly
+    if (attempt.hasGuessedCorrectly) {
+      res.status(400).json({
         status: 'error',
-        message: 'Daily attempt limit reached. Try again tomorrow.',
+        message: 'You have already guessed this drawing correctly',
       });
       return;
     }
@@ -725,50 +891,47 @@ router.post<
     const normalizedGuess = guess.trim().toLowerCase();
     const normalizedAnswer = drawing.word.trim().toLowerCase();
     
-    // Increment attempts BEFORE checking correctness
-    attempt.dailyAttempts += 1;
+    // Increment attempts
     attempt.totalAttempts += 1;
     attempt.lastAttemptDate = new Date().toISOString();
-    
-    // Lock after 3 daily attempts
-    if (attempt.dailyAttempts >= 3) {
-      attempt.isLocked = true;
-    }
-    
-    await attemptStore.set(attempt);
     
     // Check if correct
     const isCorrect = normalizedGuess === normalizedAnswer;
     
     if (!isCorrect) {
-      // Incorrect guess
+      // Incorrect guess - save attempt
+      await attemptStore.set(attempt);
+      
+      console.log(`❌ Incorrect guess by ${userId} for drawing ${id}: "${guess}" (answer: "${drawing.word}")`);
+      
       res.json({
         correct: false,
         xpAwarded: 0,
-        attemptsRemaining: Math.max(0, 3 - attempt.dailyAttempts),
-        isLocked: attempt.isLocked,
+        attemptsRemaining: 0, // No limit
+        isLocked: false,
       });
       return;
     }
     
-    // Correct guess - calculate XP
+    // Correct guess - mark as guessed correctly
+    attempt.hasGuessedCorrectly = true;
+    await attemptStore.set(attempt);
+    
+    // Update daily login for guesser (activity detected)
+    await updateDailyLogin(userId, playerStore, leaderboardStore);
+    
+    // Calculate XP - flat rate based on tier only
     let guesserXP = 0;
     let creatorXP = 0;
     
-    // Base XP by tier and attempt number
+    // Flat XP by tier (no attempt-based variation)
     const tierBaseXP = {
-      easy: [5, 3, 2],
-      medium: [10, 7, 5],
-      hard: [15, 11, 8],
+      easy: 5,
+      medium: 10,
+      hard: 15,
     };
     
-    const attemptIndex = Math.min(attempt.dailyAttempts - 1, 2); // 0, 1, or 2
-    guesserXP = tierBaseXP[drawing.tier][attemptIndex] || 1;
-    
-    // Apply penalty if this is 4th+ lifetime attempt (after 3 daily attempts)
-    if (attempt.totalAttempts > 3) {
-      guesserXP = Math.max(1, guesserXP - 1);
-    }
+    guesserXP = tierBaseXP[drawing.tier];
     
     // Check if first correct guess
     const isFirstCorrectGuess = !drawing.isSolved;
@@ -843,7 +1006,7 @@ router.post<
       await leaderboardStore.updatePlayer(userId, guesserProfile.level, guesserProfile.totalXP);
     }
     
-    console.log(`Correct guess by ${userId} for drawing ${id}. Guesser XP: ${guesserXP}, Creator XP: ${creatorXP}`);
+    console.log(`✅ Correct guess by ${userId} for drawing ${id}! Guesser XP: +${guesserXP}, Creator XP: +${creatorXP}${isFirstCorrectGuess ? ' (FIRST SOLVE!)' : ''}`);
     
     const correctResponse: {
       correct: boolean;
@@ -855,8 +1018,8 @@ router.post<
     } = {
       correct: true,
       xpAwarded: guesserXP,
-      attemptsRemaining: Math.max(0, 3 - attempt.dailyAttempts),
-      isLocked: attempt.isLocked,
+      attemptsRemaining: 0, // No limit
+      isLocked: false,
       answer: drawing.word,
     };
     
@@ -1012,7 +1175,7 @@ router.post<
 // Achievement endpoints
 router.get<
   unknown,
-  { achievements: Achievement[]; unlocked: string[]; progress: Record<string, number> } | { status: string; message: string }
+  { achievements: Achievement[]; unlocked: string[]; progress: Record<string, number>; claimed: string[] } | { status: string; message: string }
 >('/api/achievements', async (_req, res): Promise<void> => {
   try {
     const username = await reddit.getCurrentUsername();
@@ -1068,16 +1231,121 @@ router.get<
       }
     }
     
+    // Get claimed achievements
+    const claimed = await achievementStore.getClaimed(userId);
+    
     res.json({
       achievements: allAchievements,
       unlocked,
       progress,
+      claimed,
     });
   } catch (error) {
     console.error(`Error fetching achievements: ${error}`);
     res.status(500).json({
       status: 'error',
       message: 'Failed to fetch achievements',
+    });
+  }
+});
+
+// Claim achievement XP
+router.post<
+  unknown,
+  { success: boolean; xpAwarded: number } | { status: string; message: string },
+  { achievementId: string }
+>('/api/achievements/claim', async (req, res): Promise<void> => {
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) {
+      res.status(401).json({
+        status: 'error',
+        message: 'User not authenticated',
+      });
+      return;
+    }
+
+    const { achievementId } = req.body;
+    if (!achievementId) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Achievement ID is required',
+      });
+      return;
+    }
+
+    const userId = username;
+    const achievementStore = new AchievementStore(redis as any);
+    const playerStore = new PlayerProfileStore(redis as any);
+    
+    // Check if achievement is unlocked
+    const unlocked = await achievementStore.getUnlocked(userId);
+    if (!unlocked.includes(achievementId)) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Achievement not unlocked',
+      });
+      return;
+    }
+    
+    // Check if already claimed
+    const claimed = await achievementStore.getClaimed(userId);
+    if (claimed.includes(achievementId)) {
+      res.status(400).json({
+        status: 'error',
+        message: 'Achievement already claimed',
+      });
+      return;
+    }
+    
+    // Get achievement details
+    const achievement = getAchievementById(achievementId);
+    if (!achievement) {
+      res.status(404).json({
+        status: 'error',
+        message: 'Achievement not found',
+      });
+      return;
+    }
+    
+    // Mark as claimed
+    await achievementStore.markClaimed(userId, achievementId);
+    
+    // Award XP
+    const profile = await playerStore.get(userId);
+    if (profile) {
+      profile.totalXP += achievement.xpReward;
+      profile.currentXP += achievement.xpReward;
+      
+      // Check for level up
+      const xpPerLevel = 50;
+      while (profile.currentXP >= xpPerLevel) {
+        profile.level += 1;
+        profile.currentXP -= xpPerLevel;
+        
+        // Update tier based on level
+        if (profile.level >= 26) {
+          profile.tier = 3;
+        } else if (profile.level >= 11) {
+          profile.tier = 2;
+        }
+      }
+      
+      await playerStore.set(profile);
+      
+      const leaderboardStore = new LeaderboardStore(redis as any);
+      await leaderboardStore.updatePlayer(userId, profile.level, profile.totalXP);
+    }
+    
+    res.json({
+      success: true,
+      xpAwarded: achievement.xpReward,
+    });
+  } catch (error) {
+    console.error(`Error claiming achievement: ${error}`);
+    res.status(500).json({
+      status: 'error',
+      message: 'Failed to claim achievement',
     });
   }
 });
@@ -1134,6 +1402,7 @@ router.post<
     const drawing: Drawing = {
       id: drawingId,
       creatorId: userId,
+      creatorUsername: username,
       word: word.toUpperCase(),
       tier,
       sketches,
@@ -1153,22 +1422,28 @@ router.post<
       };
       const tierEmoji = tierEmojis[tier];
       
-      // Create engaging splash screen description
+      // Create engaging splash screen descriptions
       const splashDescriptions = {
-        easy: 'A fun puzzle to warm up your brain!',
-        medium: 'Can you crack this challenge?',
-        hard: 'Only the sharpest minds will solve this!',
+        easy: 'A fun puzzle to warm up your brain! Perfect for beginners.',
+        medium: 'Can you crack this challenge? Test your skills!',
+        hard: 'Only the sharpest minds will solve this! Are you ready?',
+      };
+      
+      const splashHeadings = {
+        easy: '🟢 Easy Challenge',
+        medium: '🟡 Medium Challenge',
+        hard: '🔴 Hard Challenge',
       };
       
       const post = await reddit.submitCustomPost({
-        title: `${tierEmoji} Draw & Guess Challenge - ${tier.toUpperCase()} (${sketches.length} sketch${sketches.length > 1 ? 'es' : ''})`,
+        title: `${tierEmoji} ClueDraw - ${tier.toUpperCase()} (${sketches.length} sketch${sketches.length > 1 ? 'es' : ''})`,
         subredditName: context.subredditName || 'test',
         splash: {
-          appDisplayName: 'Draw & Guess',
+          appDisplayName: 'ClueDraw',
           backgroundUri: 'default-splash.png',
           buttonLabel: '🎮 Play Now',
           description: splashDescriptions[tier],
-          heading: `${tierEmoji} Guess the Word!`,
+          heading: splashHeadings[tier],
           appIconUri: 'default-icon.png',
         },
         postData: {
@@ -1181,7 +1456,7 @@ router.post<
 
       drawing.postId = post.id;
       
-      console.log(`Created post ${post.id} for drawing ${drawingId}`);
+      console.log(`Created post ${post.id} for drawing ${drawingId} by ${userId}`);
     } catch (postError) {
       console.error('Error creating post:', postError);
       // Continue even if post creation fails - we can still store the drawing
@@ -1194,6 +1469,11 @@ router.post<
 
     // Update player stats
     const playerStore = new PlayerProfileStore(redis as any);
+    const leaderboardStore = new LeaderboardStore(redis as any);
+    
+    // Update daily login (activity detected)
+    await updateDailyLogin(userId, playerStore, leaderboardStore);
+    
     const profile = await playerStore.get(userId);
     if (profile) {
       profile.totalDrawingsCreated += 1;

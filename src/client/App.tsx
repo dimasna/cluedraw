@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { PlayerProfile } from '../shared/types/models';
 import { HomeScreen } from './components/HomeScreen';
-import { ProfileScreen } from './components/ProfileScreen';
 import { DrawingCreator } from './components/DrawingCreator';
 import { DrawingViewer } from './components/DrawingViewer';
 import { Leaderboard } from './components/Leaderboard';
 import { Achievements } from './components/Achievements';
+import { HowToPlay } from './components/HowToPlay';
+import { MyDrawings } from './components/MyDrawings';
 import { NotificationContainer } from './components/Notification';
 import { useNotifications } from './hooks/useNotifications';
 
-type ViewType = 'home' | 'create' | 'guess' | 'profile' | 'leaderboard' | 'achievements';
+type ViewType = 'home' | 'create' | 'guess' | 'myDrawings' | 'howToPlay' | 'leaderboard' | 'achievements';
 
 export const App = () => {
   const [currentView, setCurrentView] = useState<ViewType>('home');
@@ -17,7 +18,8 @@ export const App = () => {
   const [drawingId, setDrawingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+  const devvit = useRef<any>(null);
+
   const {
     notifications,
     dismissNotification,
@@ -57,7 +59,7 @@ export const App = () => {
         throw new Error('Failed to load player profile');
       }
       const data = await response.json();
-      
+
       // Check for level up or tier unlock
       if (playerData) {
         if (data.level > playerData.level) {
@@ -68,10 +70,16 @@ export const App = () => {
           showTierUnlock(tierNames[data.tier] || 'New');
         }
       } else {
-        // First time loading - show welcome
-        showInfo('Welcome!', `+5 XP daily login bonus`);
+        // First time loading - check if we should show daily bonus
+        const today = new Date().toDateString();
+        const lastBonusShown = localStorage.getItem('lastDailyBonusShown');
+        
+        if (lastBonusShown !== today) {
+          showInfo('Welcome!', `+5 XP daily login bonus`);
+          localStorage.setItem('lastDailyBonusShown', today);
+        }
       }
-      
+
       setPlayerData(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load player data');
@@ -88,7 +96,7 @@ export const App = () => {
         throw new Error('Failed to load player profile');
       }
       const data = await response.json();
-      
+
       // Check for level up or tier unlock
       if (playerData) {
         if (data.level > playerData.level) {
@@ -99,7 +107,7 @@ export const App = () => {
           showTierUnlock(tierNames[data.tier] || 'New');
         }
       }
-      
+
       setPlayerData(data);
     } catch (err) {
       console.error('Error loading player data:', err);
@@ -122,64 +130,111 @@ export const App = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+      <>
+        <style>{`
+          .pattern-bg {
+            background-color: #DAE0E6;
+            background-image:
+              repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+              repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+            background-size: 100px 100px;
+          }
+        `}</style>
+        <div className="flex flex-col justify-center items-center min-h-screen gap-4 p-4 pattern-bg">
+          <div className="text-6xl animate-bounce">🎨</div>
+          <div className="text-xl text-gray-600">Loading ClueDraw...</div>
         </div>
-      </div>
+      </>
     );
   }
 
   if (error || !playerData) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="text-center p-6">
-          <p className="text-red-600 mb-4">{error || 'Failed to load player data'}</p>
+      <>
+        <style>{`
+          .pattern-bg {
+            background-color: #DAE0E6;
+            background-image:
+              repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+              repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+            background-size: 100px 100px;
+          }
+        `}</style>
+        <div className="flex flex-col justify-center items-center min-h-screen gap-4 p-4 pattern-bg">
+          <div className="text-6xl">😵</div>
+          <div className="text-xl text-red-600">Oops! {error || 'Failed to load player data'}</div>
           <button
             onClick={loadPlayerData}
-            className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700"
+            className="bg-[#FF4500] text-white px-4 py-2 rounded-full hover:bg-[#CC3700] transition-colors"
           >
-            Retry
+            Try Again
           </button>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <NotificationContainer 
-        notifications={notifications}
-        onDismiss={dismissNotification}
-      />
-      
-      {currentView === 'home' && (
-        <HomeScreen playerData={playerData} onNavigate={navigateTo} />
-      )}
-      {currentView === 'create' && (
-        <DrawingCreator
-          playerTier={playerData.tier}
-          onComplete={handleDrawingComplete}
-          onCancel={() => navigateTo('home')}
+    <>
+      <style>{`
+        .pattern-bg {
+          background-color: #FFFFFF;
+          background-image:
+            repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.03) 35px, rgba(255, 69, 0, 0.03) 70px),
+            repeating-linear-gradient(-45deg, transparent, transparent 35px, rgba(255, 69, 0, 0.02) 35px, rgba(255, 69, 0, 0.02) 70px);
+          background-size: 100px 100px;
+          position: relative;
+        }
+        .pattern-bg::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: 
+            radial-gradient(circle at 20% 80%, rgba(255, 69, 0, 0.05) 0%, transparent 50%),
+            radial-gradient(circle at 80% 20%, rgba(255, 140, 0, 0.05) 0%, transparent 50%),
+            radial-gradient(circle at 40% 40%, rgba(255, 165, 0, 0.03) 0%, transparent 50%);
+        }
+      `}</style>
+      <div className="h-[100dvh] min-h-[100dvh] w-full pattern-bg overflow-hidden">
+        <NotificationContainer
+          notifications={notifications}
+          onDismiss={dismissNotification}
         />
-      )}
-      {currentView === 'guess' && drawingId && (
-        <DrawingViewer
-          drawingId={drawingId}
-          onComplete={handleGuessComplete}
-          onBack={() => navigateTo('home')}
-        />
-      )}
-      {currentView === 'profile' && (
-        <ProfileScreen playerId={playerData.userId} onBack={() => navigateTo('home')} />
-      )}
-      {currentView === 'leaderboard' && (
-        <Leaderboard onBack={() => navigateTo('home')} />
-      )}
-      {currentView === 'achievements' && (
-        <Achievements playerId={playerData.userId} onBack={() => navigateTo('home')} />
-      )}
-    </div>
+
+        {currentView === 'home' && (
+          <HomeScreen 
+            playerData={playerData} 
+            onNavigate={navigateTo}
+            drawingEntryUrl={(window as any).devvit.entrypoints?.drawing}
+          />
+        )}
+        {currentView === 'create' && (
+          <DrawingCreator
+            playerTier={playerData.tier}
+            onComplete={handleDrawingComplete}
+            onCancel={() => navigateTo('home')}
+          />
+        )}
+        {currentView === 'guess' && drawingId && (
+          <DrawingViewer
+            drawingId={drawingId}
+            onComplete={handleGuessComplete}
+            onBack={() => navigateTo('home')}
+          />
+        )}
+        {currentView === 'myDrawings' && (
+          <MyDrawings onBack={() => navigateTo('home')} />
+        )}
+        {currentView === 'howToPlay' && (
+          <HowToPlay onBack={() => navigateTo('home')} />
+        )}
+        {currentView === 'leaderboard' && (
+          <Leaderboard onBack={() => navigateTo('home')} />
+        )}
+        {currentView === 'achievements' && (
+          <Achievements playerId={playerData.userId} onBack={() => navigateTo('home')} />
+        )}
+      </div>
+    </>
   );
 };

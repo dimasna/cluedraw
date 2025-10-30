@@ -18,7 +18,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'drawings_created',
       target: 1,
     },
-    iconUrl: '🎨',
+    iconUrl: '✏️',
   },
   {
     id: 'drawing_5',
@@ -29,7 +29,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'drawings_created',
       target: 5,
     },
-    iconUrl: '🖌️',
+    iconUrl: '🎨',
   },
   {
     id: 'drawing_10',
@@ -40,7 +40,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'drawings_created',
       target: 10,
     },
-    iconUrl: '🎭',
+    iconUrl: '🖼️',
   },
   {
     id: 'drawing_25',
@@ -51,7 +51,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'drawings_created',
       target: 25,
     },
-    iconUrl: '🏆',
+    iconUrl: '🎭',
   },
   
   // Guessing Achievements
@@ -108,7 +108,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'correct_guesses',
       target: 100,
     },
-    iconUrl: '👑',
+    iconUrl: '🏆',
   },
   
   // Level Achievements
@@ -121,7 +121,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'level_reached',
       target: 5,
     },
-    iconUrl: '⭐',
+    iconUrl: '🌱',
   },
   {
     id: 'level_10',
@@ -132,7 +132,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'level_reached',
       target: 10,
     },
-    iconUrl: '🌟',
+    iconUrl: '🌿',
   },
   {
     id: 'level_15',
@@ -143,7 +143,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'level_reached',
       target: 15,
     },
-    iconUrl: '💫',
+    iconUrl: '🌳',
   },
   {
     id: 'level_25',
@@ -154,7 +154,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'level_reached',
       target: 25,
     },
-    iconUrl: '✨',
+    iconUrl: '🏅',
   },
   {
     id: 'level_50',
@@ -165,7 +165,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'level_reached',
       target: 50,
     },
-    iconUrl: '🌠',
+    iconUrl: '👑',
   },
   
   // Streak Achievements
@@ -189,7 +189,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'streak_completed',
       target: 7,
     },
-    iconUrl: '🔥🔥',
+    iconUrl: '💪',
   },
   {
     id: 'streak_14',
@@ -200,7 +200,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'streak_completed',
       target: 14,
     },
-    iconUrl: '🔥🔥🔥',
+    iconUrl: '🚀',
   },
   
   // First Guess Achievements
@@ -224,7 +224,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'first_guesses',
       target: 10,
     },
-    iconUrl: '⚡⚡',
+    iconUrl: '💨',
   },
   {
     id: 'first_guess_25',
@@ -235,7 +235,7 @@ export const ACHIEVEMENTS: Achievement[] = [
       type: 'first_guesses',
       target: 25,
     },
-    iconUrl: '⚡⚡⚡',
+    iconUrl: '🌪️',
   },
 ];
 

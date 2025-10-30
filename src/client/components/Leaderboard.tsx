@@ -1,6 +1,4 @@
 import { useState, useEffect } from 'react';
-import { LoadingSpinner } from './LoadingSpinner';
-import { ErrorMessage } from './ErrorMessage';
 
 interface LeaderboardEntry {
   rank: number;
@@ -19,174 +17,167 @@ export const Leaderboard = ({ currentUserId, onBack }: LeaderboardProps) => {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    loadLeaderboard();
+    fetchLeaderboard();
   }, []);
 
-  const loadLeaderboard = async () => {
+  const fetchLeaderboard = async () => {
     try {
       setLoading(true);
       setError(null);
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
-
-      const response = await fetch('/api/player/leaderboard', {
-        signal: controller.signal,
-      });
       
-      clearTimeout(timeout);
-
+      const response = await fetch('/api/player/leaderboard');
       if (!response.ok) {
-        throw new Error(`Failed to load leaderboard (${response.status})`);
+        throw new Error('Failed to fetch leaderboard');
       }
-
+      
       const data = await response.json();
       setEntries(data);
-      setRetryCount(0);
     } catch (err) {
-      console.error('Error loading leaderboard:', err);
-      
-      if (err instanceof Error) {
-        if (err.name === 'AbortError') {
-          setError('Request timed out. Please check your connection and try again.');
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError('Failed to load leaderboard. Please try again.');
-      }
+      setError(err instanceof Error ? err.message : 'Failed to load leaderboard');
+      console.error('Error fetching leaderboard:', err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRetry = () => {
-    setRetryCount((prev) => prev + 1);
-    loadLeaderboard();
+  const getMedalEmoji = (rank: number): string => {
+    switch (rank) {
+      case 1: return '🥇';
+      case 2: return '🥈';
+      case 3: return '🥉';
+      default: return `${rank}`;
+    }
   };
 
   if (loading) {
     return (
-      <div className="w-full max-w-2xl mx-auto p-4">
-        <button onClick={onBack} className="mb-4 text-orange-600 hover:text-orange-700 font-semibold">
-          ← Back
-        </button>
-        <LoadingSpinner message="Loading leaderboard..." size="large" />
+      <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+        <div className="flex justify-between items-center px-3 py-2 bg-white border-b border-[#EDEFF1] shadow-sm">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200"
+          >
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🏆 Leaderboard</h2>
+          <div className="w-16"></div>
+        </div>
+        
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <div className="text-4xl mb-2 animate-bounce">🏆</div>
+            <p className="text-sm text-gray-600">Loading...</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="w-full max-w-2xl mx-auto p-4">
-        <button onClick={onBack} className="mb-4 text-orange-600 hover:text-orange-700 font-semibold">
-          ← Back
-        </button>
-        <ErrorMessage 
-          message={error}
-          onRetry={retryCount < 3 ? handleRetry : undefined}
-          onDismiss={onBack}
-        />
-        {retryCount >= 3 && (
-          <p className="text-center text-sm text-gray-600 mt-4">
-            Maximum retry attempts reached. Please try again later.
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  if (entries.length === 0) {
-    return (
-      <div className="flex justify-center items-center min-h-[400px]">
-        <div className="text-gray-600">No players on the leaderboard yet</div>
+      <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+        <div className="flex justify-between items-center px-3 py-2 bg-white border-b border-[#EDEFF1] shadow-sm">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200"
+          >
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🏆 Leaderboard</h2>
+          <div className="w-16"></div>
+        </div>
+        
+        <div className="flex-1 flex flex-col items-center justify-center p-4">
+          <div className="text-4xl mb-2">😵</div>
+          <p className="text-sm text-red-600 mb-3">{error}</p>
+          <button
+            onClick={fetchLeaderboard}
+            className="px-6 py-3 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-base font-semibold shadow-lg"
+          >
+            Try Again
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto p-4">
-      <button
-        onClick={onBack}
-        className="mb-4 text-orange-600 hover:text-orange-700 font-semibold"
-      >
-        ← Back
-      </button>
-      <h2 className="text-2xl font-bold text-center mb-6 text-gray-900">
-        🏆 Leaderboard
-      </h2>
-      
-      <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        {/* Header */}
-        <div className="grid grid-cols-[60px_1fr_80px_100px] gap-2 p-3 bg-gray-100 border-b border-gray-200 font-semibold text-sm text-gray-700">
-          <div className="text-center">Rank</div>
-          <div>Player</div>
-          <div className="text-center">Level</div>
-          <div className="text-right">Total XP</div>
-        </div>
-
-        {/* Entries */}
-        <div className="divide-y divide-gray-200">
-          {entries.map((entry) => {
-            const isCurrentUser = currentUserId && entry.userId === currentUserId;
-            
-            return (
-              <div
-                key={entry.userId}
-                className={`grid grid-cols-[60px_1fr_80px_100px] gap-2 p-3 transition-colors ${
-                  isCurrentUser
-                    ? 'bg-orange-50 border-l-4 border-[#d93900]'
-                    : 'hover:bg-gray-50'
-                }`}
-              >
-                {/* Rank */}
-                <div className="text-center font-bold text-gray-900">
-                  {entry.rank <= 3 ? (
-                    <span className="text-xl">
-                      {entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉'}
-                    </span>
-                  ) : (
-                    <span className="text-gray-600">#{entry.rank}</span>
-                  )}
-                </div>
-
-                {/* Username */}
-                <div className="flex items-center">
-                  <span
-                    className={`truncate ${
-                      isCurrentUser ? 'font-bold text-[#d93900]' : 'text-gray-900'
-                    }`}
-                  >
-                    {entry.username}
-                    {isCurrentUser && (
-                      <span className="ml-2 text-xs text-[#d93900]">(You)</span>
-                    )}
-                  </span>
-                </div>
-
-                {/* Level */}
-                <div className="text-center">
-                  <span className="inline-block px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-semibold">
-                    {entry.level}
-                  </span>
-                </div>
-
-                {/* Total XP */}
-                <div className="text-right font-mono text-sm text-gray-700">
-                  {entry.totalXP.toLocaleString()}
-                </div>
-              </div>
-            );
-          })}
+    <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+      {/* Header */}
+      <div className="flex-shrink-0 bg-white border-b border-[#EDEFF1] shadow-sm">
+        <div className="flex justify-between items-center px-3 py-2">
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200"
+          >
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🏆 Leaderboard</h2>
+          <button
+            onClick={fetchLeaderboard}
+            className="w-8 h-8 flex items-center justify-center bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors shadow-sm border border-gray-200"
+            title="Refresh"
+          >
+            🔄
+          </button>
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="mt-4 text-center text-sm text-gray-600">
-        Ranked by level, then by total XP
+      {/* Scrollable Content */}
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="max-w-2xl mx-auto">
+          {entries.length === 0 ? (
+            <div className="text-center py-12 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg border-2 border-[#EDEFF1]">
+              <div className="text-4xl mb-2">😴</div>
+              <p className="text-base font-semibold text-gray-900 mb-1">No players yet!</p>
+              <p className="text-sm text-gray-600">Be the first!</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {entries.map((entry) => {
+                const isCurrentUser = currentUserId && entry.userId === currentUserId;
+                const isTopThree = entry.rank <= 3;
+                
+                return (
+                  <div
+                    key={entry.userId}
+                    className={`flex items-center justify-between p-4 rounded-xl shadow-lg border-2 transition-all ${
+                      isTopThree
+                        ? 'bg-gradient-to-br from-[#FFF8F0] to-white border-[#FF4500]' 
+                        : isCurrentUser
+                        ? 'bg-gradient-to-br from-orange-50 to-white border-[#FF4500] border-opacity-50'
+                        : 'bg-white/90 backdrop-blur-sm border-[#EDEFF1]'
+                    }`}
+                  >
+                    {/* Left side: Rank and username */}
+                    <div className="flex items-center gap-3">
+                      <div className={`flex items-center justify-center w-12 h-12 rounded-full shadow-md ${
+                        isTopThree ? 'bg-gradient-to-br from-[#FF7F3F] to-[#E55A2B] text-white' : 'bg-white text-gray-900'
+                      }`}>
+                        <span className="text-lg font-bold">{getMedalEmoji(entry.rank)}</span>
+                      </div>
+                      <div>
+                        <div className={`font-bold text-base ${isCurrentUser ? 'text-[#FF4500]' : 'text-gray-900'}`}>
+                          {entry.username}
+                          {isCurrentUser && <span className="ml-1 text-sm">(You)</span>}
+                        </div>
+                        <div className="text-sm text-gray-600">Level {entry.level}</div>
+                      </div>
+                    </div>
+                    
+                    {/* Right side: XP */}
+                    <div className="text-right">
+                      <div className="text-xl font-bold text-[#FF4500]">{entry.totalXP}</div>
+                      <div className="text-xs text-gray-600 font-semibold">XP</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

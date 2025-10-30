@@ -32,6 +32,7 @@ export type AttemptsResponse = {
   totalAttempts: number;
   isLocked: boolean;
   resetTime?: string;
+  hasGuessedCorrectly?: boolean;
 };
 
 export type GuessResponse = {

@@ -33,6 +33,7 @@ export interface Sketch {
 export interface Drawing {
   id: string;
   creatorId: string;
+  creatorUsername: string;
   word: string;
   tier: 'easy' | 'medium' | 'hard';
   sketches: Sketch[];
@@ -50,6 +51,7 @@ export interface GuessAttempt {
   totalAttempts: number;
   lastAttemptDate: string; // ISO date
   isLocked: boolean;
+  hasGuessedCorrectly?: boolean;
 }
 
 export interface Achievement {

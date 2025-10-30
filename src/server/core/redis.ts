@@ -140,6 +140,7 @@ export class DrawingStore {
     const drawing: Drawing = {
       id: data.id || '',
       creatorId: data.creatorId || '',
+      creatorUsername: data.creatorUsername || data.creatorId || '',
       word: data.word || '',
       tier: (data.tier || 'easy') as 'easy' | 'medium' | 'hard',
       sketches: JSON.parse(data.sketches || '[]'),
@@ -160,6 +161,7 @@ export class DrawingStore {
     await this.redis.hSet(RedisKeys.drawing(drawing.id), {
       id: drawing.id,
       creatorId: drawing.creatorId,
+      creatorUsername: drawing.creatorUsername,
       word: drawing.word,
       tier: drawing.tier,
       sketches: JSON.stringify(drawing.sketches),
@@ -170,9 +172,27 @@ export class DrawingStore {
       postId: drawing.postId,
     });
     
+    // Maintain a list of drawing IDs for this creator
+    const listKey = `creator_drawings_list:${drawing.creatorId}`;
+    const existingIdsStr = await this.redis.get(listKey);
+    const existingIds: string[] = existingIdsStr ? JSON.parse(existingIdsStr) : [];
+    
+    if (!existingIds.includes(drawing.id)) {
+      existingIds.push(drawing.id);
+      await this.redis.set(listKey, JSON.stringify(existingIds));
+    }
+    
+    // Also maintain a global list of all drawings for migration purposes
+    const globalListKey = 'all_drawings_list';
+    const globalIdsStr = await this.redis.get(globalListKey);
+    const globalIds: string[] = globalIdsStr ? JSON.parse(globalIdsStr) : [];
+    
+    if (!globalIds.includes(drawing.id)) {
+      globalIds.push(drawing.id);
+      await this.redis.set(globalListKey, JSON.stringify(globalIds));
+    }
+    
     // Add to indexes (using simple string keys for now)
-    // Note: Devvit Redis doesn't support all list/set operations
-    // We'll use simple key-value pairs for indexing
     const creatorDrawingsKey = `${RedisKeys.drawingsByCreator(drawing.creatorId)}:${drawing.id}`;
     await this.redis.set(creatorDrawingsKey, drawing.id);
     
@@ -203,6 +223,54 @@ export class DrawingStore {
     const unsolvedKey = `${RedisKeys.drawingsUnsolved()}:${drawingId}`;
     await this.redis.del(unsolvedKey);
   }
+
+  async getByCreator(creatorId: string): Promise<Drawing[]> {
+    const drawings: Drawing[] = [];
+    
+    // Get the list of drawing IDs for this creator
+    const listKey = `creator_drawings_list:${creatorId}`;
+    let drawingIdsStr = await this.redis.get(listKey);
+    
+    if (!drawingIdsStr) {
+      // Fallback: scan all drawings from global list and filter by creator
+      const globalListKey = 'all_drawings_list';
+      const globalIdsStr = await this.redis.get(globalListKey);
+      
+      if (globalIdsStr) {
+        const allDrawingIds: string[] = JSON.parse(globalIdsStr);
+        const creatorDrawingIds: string[] = [];
+        
+        // Filter drawings by creator
+        for (const drawingId of allDrawingIds) {
+          const drawing = await this.get(drawingId);
+          if (drawing && drawing.creatorId === creatorId) {
+            drawings.push(drawing);
+            creatorDrawingIds.push(drawingId);
+          }
+        }
+        
+        // Cache the creator's drawing list for next time
+        if (creatorDrawingIds.length > 0) {
+          await this.redis.set(listKey, JSON.stringify(creatorDrawingIds));
+        }
+      }
+    } else {
+      // Use the cached list
+      const drawingIds: string[] = JSON.parse(drawingIdsStr);
+      
+      for (const drawingId of drawingIds) {
+        const drawing = await this.get(drawingId);
+        if (drawing) {
+          drawings.push(drawing);
+        }
+      }
+    }
+    
+    // Sort by creation date (newest first)
+    drawings.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    
+    return drawings;
+  }
 }
 
 /**
@@ -224,6 +292,7 @@ export class GuessAttemptStore {
       totalAttempts: parseInt(data.totalAttempts || '0'),
       lastAttemptDate: data.lastAttemptDate || '',
       isLocked: data.isLocked === 'true',
+      hasGuessedCorrectly: data.hasGuessedCorrectly === 'true',
     };
   }
 
@@ -235,6 +304,7 @@ export class GuessAttemptStore {
       totalAttempts: attempt.totalAttempts.toString(),
       lastAttemptDate: attempt.lastAttemptDate,
       isLocked: attempt.isLocked.toString(),
+      hasGuessedCorrectly: (attempt.hasGuessedCorrectly || false).toString(),
     });
   }
 
@@ -375,6 +445,24 @@ export class AchievementStore {
 
   async setProgress(userId: string, achievementId: string, progress: number): Promise<void> {
     await this.redis.set(RedisKeys.achievementProgress(userId, achievementId), progress.toString());
+  }
+
+  async getClaimed(userId: string): Promise<string[]> {
+    const claimedKey = `achievements_claimed:${userId}`;
+    const claimedJson = await this.redis.get(claimedKey);
+    if (!claimedJson) {
+      return [];
+    }
+    return JSON.parse(claimedJson);
+  }
+
+  async markClaimed(userId: string, achievementId: string): Promise<void> {
+    const claimed = await this.getClaimed(userId);
+    if (!claimed.includes(achievementId)) {
+      claimed.push(achievementId);
+      const claimedKey = `achievements_claimed:${userId}`;
+      await this.redis.set(claimedKey, JSON.stringify(claimed));
+    }
   }
 }
 

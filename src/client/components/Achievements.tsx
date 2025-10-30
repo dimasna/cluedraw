@@ -12,6 +12,7 @@ interface AchievementData {
   achievements: Achievement[];
   unlocked: string[];
   progress: Record<string, number>;
+  claimed: string[];
 }
 
 export function Achievements({ playerId, onBack }: AchievementsProps) {
@@ -19,6 +20,7 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [claiming, setClaiming] = useState<string | null>(null);
 
   useEffect(() => {
     loadAchievements();
@@ -70,45 +72,103 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
   const calculateProgress = (achievement: Achievement): number => {
     if (!data) return 0;
     
+    // If unlocked, show 100% progress
+    if (isUnlocked(achievement.id)) return 100;
+    
     const current = data.progress[achievement.id] || 0;
     const target = achievement.requirement.target;
     
     return Math.min(100, (current / target) * 100);
   };
 
+  const getCurrentProgress = (achievement: Achievement): number => {
+    if (!data) return 0;
+    
+    // If unlocked, show target value
+    if (isUnlocked(achievement.id)) return achievement.requirement.target;
+    
+    return data.progress[achievement.id] || 0;
+  };
+
   const isUnlocked = (achievementId: string): boolean => {
     return data?.unlocked.includes(achievementId) || false;
   };
 
+  const isClaimed = (achievementId: string): boolean => {
+    return data?.claimed.includes(achievementId) || false;
+  };
+
+  const handleClaim = async (achievementId: string, xpReward: number) => {
+    if (claiming || !data) return;
+
+    try {
+      setClaiming(achievementId);
+      setError(null);
+
+      const response = await fetch('/api/achievements/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ achievementId }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to claim achievement');
+      }
+
+      // Update local state
+      setData({
+        ...data,
+        claimed: [...data.claimed, achievementId],
+      });
+
+      // Show success feedback
+      alert(`🎉 Claimed +${xpReward} XP!`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to claim achievement');
+    } finally {
+      setClaiming(null);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="achievements-container">
-        <div className="achievements-header">
-          <button onClick={onBack} className="back-button">← Back</button>
-          <h2>Achievements</h2>
+      <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+        <div className="flex justify-between items-center px-3 py-2 bg-white border-b border-[#EDEFF1] shadow-sm">
+          <button onClick={onBack} className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200">
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🎖️ Achievements</h2>
+          <div className="w-16"></div>
         </div>
-        <LoadingSpinner message="Loading achievements..." size="large" />
+        <div className="flex-1 flex items-center justify-center">
+          <LoadingSpinner message="Loading achievements..." size="large" />
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="achievements-container">
-        <div className="achievements-header">
-          <button onClick={onBack} className="back-button">← Back</button>
-          <h2>Achievements</h2>
+      <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+        <div className="flex justify-between items-center px-3 py-2 bg-white border-b border-[#EDEFF1] shadow-sm">
+          <button onClick={onBack} className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200">
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🎖️ Achievements</h2>
+          <div className="w-16"></div>
         </div>
-        <ErrorMessage 
-          message={error}
-          onRetry={retryCount < 3 ? handleRetry : undefined}
-          onDismiss={onBack}
-        />
-        {retryCount >= 3 && (
-          <p className="text-center text-sm text-gray-600 mt-4">
-            Maximum retry attempts reached. Please try again later.
-          </p>
-        )}
+        <div className="flex-1 flex flex-col items-center justify-center p-4">
+          <ErrorMessage 
+            message={error}
+            {...(retryCount < 3 && { onRetry: handleRetry })}
+            onDismiss={onBack}
+          />
+          {retryCount >= 3 && (
+            <p className="text-center text-sm text-gray-600 mt-4">
+              Maximum retry attempts reached. Please try again later.
+            </p>
+          )}
+        </div>
       </div>
     );
   }
@@ -117,58 +177,91 @@ export function Achievements({ playerId, onBack }: AchievementsProps) {
     return null;
   }
 
-  const unlockedCount = data.unlocked.length;
-  const totalCount = data.achievements.length;
-
   return (
-    <div className="achievements-container">
-      <div className="achievements-header">
-        <button onClick={onBack} className="back-button">← Back</button>
-        <h2>Achievements</h2>
-        <div className="achievements-stats">
-          {unlockedCount} / {totalCount} Unlocked
+    <div className="h-[100dvh] min-h-[100dvh] w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#FFF8F0] to-white">
+      {/* Header */}
+      <div className="flex-shrink-0 bg-white border-b border-[#EDEFF1] shadow-sm">
+        <div className="flex justify-between items-center px-3 py-2">
+          <button onClick={onBack} className="flex items-center gap-1 px-3 py-1.5 bg-white text-gray-700 rounded-full hover:bg-gray-100 transition-colors text-sm font-medium shadow-sm border border-gray-200">
+            ← Back
+          </button>
+          <h2 className="text-lg font-bold text-gray-900">🎖️ Achievements</h2>
+          <div className="w-16"></div>
         </div>
+        
       </div>
 
-      <div className="achievements-list">
-        {data.achievements.map((achievement) => {
-          const unlocked = isUnlocked(achievement.id);
-          const progress = calculateProgress(achievement);
-          const current = data.progress[achievement.id] || 0;
-          const target = achievement.requirement.target;
+      {/* Scrollable Achievements List */}
+      <div className="flex-1 overflow-y-auto p-3">
+        <div className="max-w-2xl mx-auto space-y-3">
+          {data.achievements.map((achievement) => {
+            const unlocked = isUnlocked(achievement.id);
+            const progress = calculateProgress(achievement);
+            const current = getCurrentProgress(achievement);
+            const target = achievement.requirement.target;
 
-          return (
-            <div
-              key={achievement.id}
-              className={`achievement-card ${unlocked ? 'unlocked' : 'locked'}`}
-            >
-              <div className="achievement-icon">{achievement.iconUrl}</div>
-              
-              <div className="achievement-content">
-                <div className="achievement-title">{achievement.title}</div>
-                <div className="achievement-description">{achievement.description}</div>
-                
-                {!unlocked && (
-                  <div className="achievement-progress">
-                    <div className="progress-bar">
-                      <div
-                        className="progress-fill"
-                        style={{ width: `${progress}%` }}
-                      />
+            return (
+              <div
+                key={achievement.id}
+                className={`bg-white/90 backdrop-blur-sm rounded-xl shadow-lg p-4 border-2 transition-all ${
+                  unlocked 
+                    ? 'border-[#FF4500] shadow-[#FF4500]/20' 
+                    : 'border-[#EDEFF1] opacity-75'
+                }`}
+              >
+                <div className="flex gap-3">
+                  <div className={`text-4xl flex-shrink-0 ${unlocked ? '' : 'grayscale opacity-50'}`}>
+                    {achievement.iconUrl}
+                  </div>
+                  
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-bold text-base text-gray-900">{achievement.title}</h3>
+                      {unlocked && <span className="text-green-500 text-xl flex-shrink-0">✓</span>}
                     </div>
-                    <div className="progress-text">
-                      {current} / {target}
+                    
+                    <p className="text-sm text-gray-600 mt-1">{achievement.description}</p>
+                    
+                    {!unlocked && (
+                      <div className="mt-3">
+                        <div className="flex justify-between text-xs text-gray-600 mb-1">
+                          <span>Progress</span>
+                          <span className="font-semibold">{current} / {target}</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                          <div
+                            className="bg-gradient-to-r from-[#FF4500] to-[#FF6B35] h-full rounded-full transition-all duration-300"
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div className="mt-2 flex items-center gap-2">
+                      {unlocked && !isClaimed(achievement.id) ? (
+                        <button
+                          onClick={() => handleClaim(achievement.id, achievement.xpReward)}
+                          disabled={claiming === achievement.id}
+                          className="px-4 py-2 bg-gradient-to-br from-[#FF7F3F] via-[#FF6B3D] to-[#E55A2B] text-white rounded-xl hover:scale-105 active:scale-95 transition-transform text-sm font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                        >
+                          {claiming === achievement.id ? 'Claiming...' : `🎁 Claim +${achievement.xpReward} XP`}
+                        </button>
+                      ) : (
+                        <div className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold ${
+                          unlocked 
+                            ? 'bg-green-100 text-green-700' 
+                            : 'bg-[#FFF8F0] text-[#FF4500]'
+                        }`}>
+                          {unlocked ? '✓ Claimed' : `+${achievement.xpReward} XP`}
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
-                
-                <div className="achievement-reward">
-                  {unlocked ? '✓ Unlocked' : `+${achievement.xpReward} XP`}
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );
